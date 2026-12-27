@@ -3,10 +3,10 @@
 Ask a PostgreSQL database questions in plain English. The application generates
 SQL with an LLM, validates it independently, and runs it with read-only access.
 
-> **Status: in development, Phase 4 of 9 complete.** The backend reads the database
-> schema, picks the tables a question needs, drafts SQL with an LLM and validates it.
-> Execution is not built yet, so SQL is never run. The Anthropic provider is tested
-> against simulated API replies, not yet against the live API.
+> **Status: in development, Phase 5 of 9 complete.** The backend reads the database
+> schema, picks the tables a question needs, drafts SQL with an LLM, validates it, runs it
+> and explains it. There is no interface for this yet, only the API. The Anthropic provider
+> is tested against simulated API replies, not yet against the live API.
 
 ## Progress
 
@@ -14,7 +14,7 @@ SQL with an LLM, validates it independently, and runs it with read-only access.
 - [x] Phase 2: PostgreSQL connection and schema inspector
 - [x] Phase 3: LLM integration and SQL generation
 - [x] Phase 4: SQL validation and safety
-- [ ] Phase 5: query execution and explanation
+- [x] Phase 5: query execution and explanation
 - [ ] Phase 6: query history and correction
 - [ ] Phase 7: frontend dashboard
 - [ ] Phase 8: testing, evaluation and security review
@@ -63,6 +63,12 @@ npm.cmd --prefix frontend run dev
 
 Then open <http://localhost:5173>. API documentation is at <http://127.0.0.1:8000/docs>,
 and the inspected schema is at <http://127.0.0.1:8000/api/database/schema>.
+
+To run a query through the API:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/query/execute -Method Post -ContentType application/json -Body '{"sql":"SELECT status, COUNT(*) AS orders FROM orders GROUP BY status"}' | ConvertTo-Json -Depth 5
+```
 
 ## Choose an LLM provider
 

@@ -1,7 +1,6 @@
 # Security
 
-This page covers what exists so far. Execution controls are added in Phase 5. The system
-is not claimed to be fully secure.
+This page covers what exists so far. The system is not claimed to be fully secure.
 
 ## Threat model
 
@@ -26,6 +25,25 @@ Trusted: the `.env` file, the PostgreSQL administrator and the computer itself.
 
 PostgreSQL adds its own layer: a role without write privileges, read-only sessions and
 [resource limits](database.md#resource-limits). These hold even if the validator is wrong.
+
+## How SQL is run
+
+- Only the validator's rewritten SQL is run, never the text from the LLM or the request.
+- PostgreSQL measures the result and sends nothing if it is over the size limit.
+- Error messages about data are replaced, because PostgreSQL can quote stored values in
+  them. Only the error's code is logged.
+- Results are returned to the caller and not stored or logged.
+
+## Does rewriting change the answer?
+
+A wrong answer without an error is worse than a rejection, so this was measured. 329
+expressions and queries were run as written and as rewritten: 321 gave the same result, 5
+were rejected and 1 was not valid SQL. The other 2 use `%Y` or `%m` in `TO_CHAR`, which are
+Python's date codes. PostgreSQL prints nonsense for them, and SQLGlot corrects them.
+
+This found one real bug: SQLGlot applies `TIMESTAMP '2025-03-09 14:05'::date` in the wrong
+order. That form is now rejected with advice to use `CAST`. 98 of the expressions are
+in the test suite, so an SQLGlot upgrade that changes an answer will fail the tests.
 
 ## How the validator was tested
 
@@ -82,7 +100,7 @@ the schema. The defences so far:
 These make attacks harder, not impossible. **A language model can still be talked into
 writing harmful SQL**, so generated SQL is always treated as untrusted. The validator
 checks it without asking the LLM, and the database role has no write permission in any
-case. Nothing executes SQL until Phase 5.
+case.
 
 ## Credentials
 
@@ -94,10 +112,9 @@ case. Nothing executes SQL until Phase 5.
 
 ## Known limits
 
-- **Row limits do not limit bytes.** One row can hold a very large text value, for example
-  from `STRING_AGG`. Phase 5 must cap the size of a result before SQL is executed.
-- **Allowed queries can still be slow.** Each may use up to 10 seconds of database time, and
-  a few at once can fill the connection pool.
+- **Allowed queries can still be slow or use a lot of memory.** Each may use up to 10
+  seconds, and PostgreSQL may build a value of up to 1 GB before the size check refuses it.
+  Five at once fill the connection pool, and further requests get `database_busy`.
 - **SQLGlot and PostgreSQL are different parsers** and may disagree in ways not yet found.
 - **Every visible column can be read.** The application does not know that a column is
   sensitive. Remove the role's access to its table, or expose a separate schema.

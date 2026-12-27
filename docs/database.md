@@ -33,6 +33,8 @@ one that matters. The integration tests check both.
 | Waiting for a lock | 2 s | Both |
 | Idle inside a transaction | 60 s | The role |
 | Temporary disk space per process | 256 MB | The role; only an administrator can change it |
+| Rows returned | 500 (`MAX_RESULT_ROWS`) | The validator, as a `LIMIT` |
+| Size of a result | 5 MB as text (`MAX_RESULT_BYTES`) | The executor, measured inside PostgreSQL |
 
 The role's limits are in `database/init/04_limits.sql`. If your container was created
 before Phase 4, apply them without losing data:

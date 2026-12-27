@@ -1,8 +1,8 @@
 # Architecture
 
-> **Status:** Phases 1 to 4 are built: the React and FastAPI apps, the PostgreSQL
-> connection, the schema inspector, SQL generation and SQL validation. Everything marked
-> with a later phase below is the design, not working code.
+> **Status:** Phases 1 to 5 are built: the React and FastAPI apps, the PostgreSQL
+> connection, the schema inspector, and SQL generation, validation, execution and
+> explanation. Everything marked with a later phase below is the design, not working code.
 
 ## Core idea
 
@@ -52,6 +52,29 @@ No single layer is assumed to be perfect:
 1. The validator rejects anything that is not one read-only statement.
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
+
+## Phase 5 decisions
+
+**The executor takes the validator's result, not a string.** That makes it hard to send
+unchecked SQL to the database by mistake. The endpoint validates every time, because a
+request cannot prove that its SQL was checked before.
+
+**PostgreSQL measures the result before sending it.** A row limit does not limit size: one
+row from the sample data reached 250 MB. The executor wraps the query so that PostgreSQL
+adds up the size and sends the rows only if they fit.
+
+**Dates and intervals stay as PostgreSQL's text.** The driver turns "1 year 2 mons" into
+426 days and fails on the date `infinity`. JSON has no date type anyway.
+
+**Explanations come from the SQL, not from the LLM.** An LLM tends to describe the query it
+meant to write, which hides mistakes. This way is also free and works offline. The trade-off
+is stiffer wording, and unusual parts are shown as SQL.
+
+**Error messages are chosen by error code.** PostgreSQL's text is passed on only when it is
+about the query. Errors about data can quote the data, so those get a fixed message.
+
+**No Pandas so far.** Rows go straight from the driver to JSON. Pandas would turn whole
+numbers with gaps into decimals, and adds a large dependency for no benefit here.
 
 ## Phase 4 decisions
 
@@ -186,7 +209,8 @@ backend/
       vocabulary.py       stopwords, synonyms and word splitting
       sql_validator.py    decides whether SQL may run, and rewrites it
       sql_rules.py        the allowed syntax, functions and types
-      (executor comes in Phase 5)
+      query_executor.py   runs validated SQL and converts the result
+      query_explainer.py  describes SQL in plain English
     repositories/         query history                     (Phase 6)
   tests/
 frontend/
