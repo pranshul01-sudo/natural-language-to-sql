@@ -22,6 +22,12 @@ class AppError(Exception):
         super().__init__(self.message)
 
 
+class CrossSiteRequestError(AppError):
+    status_code = 403
+    code = "cross_site_request"
+    message = "Requests from other websites are not allowed."
+
+
 class DatabaseUnavailableError(AppError):
     status_code = 503
     code = "database_unavailable"

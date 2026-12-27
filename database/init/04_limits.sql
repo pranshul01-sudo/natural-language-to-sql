@@ -9,3 +9,18 @@ ALTER ROLE nl2sql_reader SET idle_in_transaction_session_timeout = '60s';
 -- Stops a huge sort or join from filling the disk. Only an administrator can change this
 -- setting, so unlike the timeouts above, a session cannot raise it for itself.
 ALTER ROLE nl2sql_reader SET temp_file_limit = '256MB';
+
+-- PostgreSQL lets every role store large objects, hold advisory locks and stop its own
+-- sessions. Generated queries need none of these, so only administrators keep them.
+DO $$
+DECLARE
+    name regprocedure;
+BEGIN
+    FOR name IN
+        SELECT oid::regprocedure FROM pg_proc
+        WHERE pronamespace = 'pg_catalog'::regnamespace
+          AND proname ~ '^(lo_|lowrite$|pg_(try_)?advisory_|pg_(cancel|terminate)_backend$)'
+    LOOP
+        EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', name);
+    END LOOP;
+END $$;

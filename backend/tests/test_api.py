@@ -1,8 +1,10 @@
 """API tests that do not need PostgreSQL, including how the API behaves without it."""
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import ProgrammingError
 
+from app.config import Settings
 from app.database.schema_cache import SchemaCache
 from app.main import create_app
 from app.version import __version__
@@ -29,6 +31,37 @@ def test_unknown_route_returns_json_404(offline_client):
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Not Found"}
+
+
+@pytest.mark.parametrize("host", ["evil.example", "testserver.evil.example", ""])
+def test_other_host_names_are_refused(offline_client, host):
+    # A website that points its own name at 127.0.0.1 sends that name here.
+    response = offline_client.get("/api/health", headers={"host": host})
+
+    assert response.status_code == 400
+    assert "Test App" not in response.text
+
+
+def test_the_server_answers_only_to_this_computer_by_default():
+    assert Settings(_env_file=None).allowed_hosts == ["localhost", "127.0.0.1"]
+
+
+@pytest.mark.parametrize("path", ["/api/database/connect", "/api/query/history/1/run"])
+def test_other_websites_cannot_send_commands(offline_client, path):
+    response = offline_client.post(path, headers={"sec-fetch-site": "cross-site"})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "cross_site_request"
+
+
+def test_requests_from_the_dashboard_and_links_are_allowed(offline_client):
+    own_page = offline_client.post(
+        "/api/database/connect", headers={"sec-fetch-site": "same-origin"}
+    )
+    link = offline_client.get("/api/health", headers={"sec-fetch-site": "cross-site"})
+
+    assert own_page.json()["code"] == "database_unavailable"  # it got as far as the database
+    assert link.status_code == 200
 
 
 def test_status_reports_offline_without_failing(offline_client):

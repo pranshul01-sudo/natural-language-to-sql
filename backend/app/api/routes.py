@@ -1,13 +1,13 @@
 """Top-level API router. Each area of the API has its own router module."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api import database_routes, query_routes
-from app.api.dependencies import SettingsDep
+from app.api.dependencies import SettingsDep, refuse_cross_site_requests
 from app.api.schemas import HealthResponse
 from app.version import __version__
 
-api_router = APIRouter(prefix="/api")
+api_router = APIRouter(prefix="/api", dependencies=[Depends(refuse_cross_site_requests)])
 api_router.include_router(database_routes.router)
 api_router.include_router(query_routes.router)
 

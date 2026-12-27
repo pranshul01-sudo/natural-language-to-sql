@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes import api_router
 from app.config import Settings, get_settings
@@ -65,6 +66,9 @@ def create_app(
         max_corrections=settings.max_sql_corrections,
     )
 
+    # A website can point its own name at 127.0.0.1, and a visitor's browser would then let it
+    # read this API as if it were its own (DNS rebinding). The Host header gives that away.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     register_error_handlers(app)
     app.include_router(api_router)
     return app

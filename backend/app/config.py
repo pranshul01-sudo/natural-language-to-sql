@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     app_name: str = "Natural Language to SQL"
     app_env: Literal["development", "test", "production"] = "development"
 
+    # The host names this server answers to. Any other name in a request is refused.
+    allowed_hosts: list[str] = Field(default=["localhost", "127.0.0.1"], min_length=1)
+
     # Target database: the one users ask questions about.
     target_db_host: str = "127.0.0.1"
     target_db_port: int = 5434
