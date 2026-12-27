@@ -52,7 +52,7 @@ The application creates the table `query_history` in `nl2sql_app` when it is fir
 | `id` | Number of the entry; newer entries have higher numbers |
 | `question` | The question, or null if SQL was run without one |
 | `generated_sql` | What the LLM wrote |
-| `submitted_sql` | What was sent to be run, which differs if the user edited it |
+| `submitted_sql` | What was sent to be run. The dashboard saves edited SQL as an entry of its own |
 | `status` | `not_run`, `succeeded`, `failed`, `rejected` or `unanswered` |
 | `error_code` | Why it failed, as one of the [API's codes](api.md#errors) |
 | `execution_ms`, `row_count` | Filled in after a successful run |

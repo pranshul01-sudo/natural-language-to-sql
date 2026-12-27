@@ -1,8 +1,7 @@
 # Architecture
 
-> **Status:** Phases 1 to 6 are built, which is the whole backend: the schema inspector,
-> SQL generation, validation, correction, execution, explanation and history. The React app
-> shows only the connection status so far.
+> **Status:** Phases 1 to 7 are built: the backend, from schema inspector to query history,
+> and the React dashboard that uses it.
 
 ## Core idea
 
@@ -53,6 +52,34 @@ No single layer is assumed to be perfect:
 1. The validator rejects anything that is not one read-only statement.
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
+
+## Phase 7 decisions
+
+**What is on screen always belongs together.** The "valid" mark and the explanation apply to
+one exact text. They disappear as soon as the SQL is edited, and older results are labelled.
+A new question clears the old SQL, which could otherwise look like its answer.
+
+**A newer request cancels the older one.** An LLM reply can take a long time. If the user
+opens a history entry meanwhile, the late reply is dropped.
+
+**The browser decides nothing about safety.** Its Execute button is disabled for rejected
+SQL, but only as a convenience. The server validates every query again.
+
+**Edited SQL is saved without the question.** Under the old question it could look like the
+answer to it. The trade-off is that a small correction loses its link to the question.
+
+**A chart is offered only if it would be honest.** The result needs one label column without
+repeats and a real measure, so IDs are never drawn. Dates become a line on a true time scale,
+and up to 20 categories become bars. Every axis starts at zero. There are no pie charts,
+because bars show the same comparison more exactly.
+
+**Plain React state, no state library.** One hook holds the question, SQL and result. Redux
+or TanStack Query would add concepts without removing much code at this size.
+
+**Sorting and paging happen in the browser.** At most 500 rows are loaded, so another query
+would only be slower. The page says so when rows are missing.
+
+**The chart library loads on demand.** It is almost twice the size of the rest of the app.
 
 ## Phase 6 decisions
 
@@ -249,9 +276,14 @@ backend/
 frontend/
   src/
     App.jsx               page layout
-    components/           UI pieces
-    hooks/                React state logic
+    components/           panels, results table, chart and shared UI pieces
+    hooks/
+      useWorkspace.js     question, SQL and result, and what a user can do with them
+      useHistory.js       earlier queries, page by page
+      useConnection.js    database status and schema
+    lib/                  CSV, sorting and chart choice, without React
     services/api.js       all HTTP calls
+    test/setup.js         stand-ins for browser features missing in tests
 database/init/            sample tables, data and roles
 docker-compose.yml        PostgreSQL container
 docs/

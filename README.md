@@ -3,11 +3,11 @@
 Ask a PostgreSQL database questions in plain English. The application generates
 SQL with an LLM, validates it independently, and runs it with read-only access.
 
-> **Status: in development, Phase 6 of 9 complete.** The backend reads the database
-> schema, picks the tables a question needs, drafts SQL with an LLM, validates it, runs it,
-> explains it and keeps a history. Wrong SQL is sent back to the LLM a limited number of
-> times. There is no interface for this yet, only the API. The Anthropic provider is tested
-> against simulated API replies, not yet against the live API.
+> **Status: in development, Phase 7 of 9 complete.** The application works from question to
+> result: it picks the tables a question needs, drafts SQL with an LLM, validates it, runs
+> it, explains it and keeps a history, all from a dashboard in the browser. Its answers have
+> not been measured for correctness yet. The Anthropic provider is tested against simulated
+> API replies, not yet against the live API.
 
 ## Progress
 
@@ -17,14 +17,22 @@ SQL with an LLM, validates it independently, and runs it with read-only access.
 - [x] Phase 4: SQL validation and safety
 - [x] Phase 5: query execution and explanation
 - [x] Phase 6: query history and correction
-- [ ] Phase 7: frontend dashboard
+- [x] Phase 7: frontend dashboard
 - [ ] Phase 8: testing, evaluation and security review
 - [ ] Phase 9: Docker and release
+
+## What the dashboard does
+
+- Ask a question and see the SQL, whether it is valid, and what it does in plain English.
+- Edit the SQL or write your own, then validate and run it.
+- Sort and page through the results, download them as CSV, or show a chart if one suits.
+- Reopen or rerun earlier queries, and browse the database's tables.
 
 ## Technology
 
 In use now: Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Anthropic SDK, SQLGlot,
-Docker Compose, Pytest, React, Vite and Tailwind CSS. Planned: Pandas and Recharts.
+Docker Compose, Pytest, React, Vite, Tailwind CSS, Recharts and Vitest. Planned: Pandas,
+for the evaluation.
 
 ## Setup (Windows PowerShell)
 
@@ -97,6 +105,11 @@ cost up to three calls, because wrong SQL is sent back twice at most. Set
 
 ```powershell
 backend\.venv\Scripts\python.exe -m pytest backend
+```
+```powershell
+npm.cmd --prefix frontend test
+```
+```powershell
 npm.cmd --prefix frontend run lint
 ```
 

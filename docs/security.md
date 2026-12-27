@@ -111,6 +111,13 @@ case.
 - There are no user accounts, so everyone who can reach the API sees the whole history.
 - Entries are never deleted automatically.
 
+## Dashboard
+
+- It has no secrets. The connection and the API key are configured on the server only.
+- Results, SQL and names from the database are shown as text, never as HTML.
+- In the CSV, text that a spreadsheet would run as a formula, such as `=1+1`, gets a leading
+  apostrophe. Remove it if another program reads the file and needs the exact text.
+
 ## Credentials
 
 - Secrets live in `.env`, which git ignores, or in real environment variables.

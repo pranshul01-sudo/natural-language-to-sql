@@ -24,7 +24,7 @@ Does not check the database, so it returns 200 even when PostgreSQL is down.
 {
   "status": "ok",
   "app_name": "Natural Language to SQL",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "environment": "development"
 }
 ```
