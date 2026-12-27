@@ -1,18 +1,18 @@
-"""Top-level API router. Later phases attach database and query routers here."""
+"""Top-level API router. Later phases attach the query router here."""
 
-from typing import Annotated
+from fastapi import APIRouter
 
-from fastapi import APIRouter, Depends
-
+from app.api import database_routes
+from app.api.dependencies import SettingsDep
 from app.api.schemas import HealthResponse
-from app.config import Settings, get_settings
 from app.version import __version__
 
 api_router = APIRouter(prefix="/api")
+api_router.include_router(database_routes.router)
 
 
-@api_router.get("/health", response_model=HealthResponse, tags=["system"])
-def health_check(settings: Annotated[Settings, Depends(get_settings)]) -> HealthResponse:
+@api_router.get("/health", tags=["system"])
+def health_check(settings: SettingsDep) -> HealthResponse:
     """Report that the API process is running.
 
     This is a liveness check: it deliberately does not contact PostgreSQL, so a

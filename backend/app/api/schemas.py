@@ -10,3 +10,8 @@ class HealthResponse(BaseModel):
     app_name: str
     version: str
     environment: str
+
+
+class ErrorResponse(BaseModel):
+    detail: str
+    code: str

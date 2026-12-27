@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/config.py -> parents[2] is the repository root. Using an absolute
@@ -22,6 +23,26 @@ class Settings(BaseSettings):
 
     app_name: str = "Natural Language to SQL"
     app_env: Literal["development", "test", "production"] = "development"
+
+    # Target database: the one users ask questions about.
+    target_db_host: str = "127.0.0.1"
+    target_db_port: int = 5434
+    target_db_name: str = "company_db"
+    target_db_user: str = "nl2sql_reader"
+    # SecretStr prints as ********** so it cannot leak through logs or repr().
+    target_db_password: SecretStr = SecretStr("")
+    target_db_schemas: list[str] = Field(default=["public"], min_length=1)
+
+    db_connect_timeout_seconds: int = Field(default=5, ge=2, le=60)
+    schema_cache_ttl_seconds: int = Field(default=300, ge=0)
+
+    @field_validator("target_db_schemas")
+    @classmethod
+    def reject_system_schemas(cls, schemas: list[str]) -> list[str]:
+        for name in schemas:
+            if name.lower().startswith("pg_") or name.lower() == "information_schema":
+                raise ValueError(f"System schema '{name}' cannot be exposed")
+        return schemas
 
 
 @lru_cache
