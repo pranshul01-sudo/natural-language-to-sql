@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { axisNumber } from '../lib/axisNumber'
 import { parseDate } from '../lib/chooseChart'
 
 const COLOR = '#0d9488'
@@ -19,11 +20,9 @@ const TICK = { fill: '#64748b', fontSize: 12 }
 const MAX_TICKS = 6
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact' })
 const month = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', month: 'short', year: 'numeric' })
 const day = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', day: 'numeric', month: 'short', year: '2-digit' })
 
-const axisNumber = (value) => (Math.abs(value) >= 10_000 ? compact : number).format(value)
 const shorten = (text) => (text.length > 18 ? `${text.slice(0, 17)}…` : text)
 // Both charts include zero, or small differences would look large.
 const zeroOrLess = (min) => Math.min(0, min)
@@ -123,7 +122,7 @@ function TimeLine({ data, valueName }) {
           tickLine={false}
           axisLine={{ stroke: GRID }}
         />
-        <YAxis domain={[zeroOrLess, 'auto']} tick={TICK} tickFormatter={axisNumber} tickLine={false} axisLine={false} />
+        <YAxis domain={[zeroOrLess, 'auto']} tick={TICK} tickFormatter={(value) => axisNumber(value)} tickLine={false} axisLine={false} />
         <Tooltip cursor={{ stroke: '#94a3b8' }} content={<ChartTooltip valueName={valueName} />} />
         <Line
           dataKey="value"

@@ -1,5 +1,5 @@
 const API_OFFLINE =
-  'The API did not respond. Start the backend on port 8000, then try again.'
+  'The API did not respond. Check that the backend is running, then try again.'
 
 /** An error whose message is safe and useful to show to the user. */
 export class ApiError extends Error {

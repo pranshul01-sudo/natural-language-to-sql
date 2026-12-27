@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { axisNumber } from './axisNumber'
 import { chooseChart, parseDate } from './chooseChart'
 import { toCsv } from './csv'
 import { sortRows } from './sortRows'
@@ -113,5 +114,18 @@ describe('parseDate', () => {
     expect(parseDate('2025-07-01 13:30:00+05:30')).toBe(Date.UTC(2025, 6, 1, 13, 30))
     expect(parseDate('2025-07')).toBe(Date.UTC(2025, 6, 1))
     expect(parseDate('1 year 2 mons')).toBeNull()
+  })
+})
+
+describe('axisNumber', () => {
+  it.each([
+    [0, 'en-US', '0'],
+    [2500, 'en-US', '2,500'],
+    [35_000, 'en-US', '35K'],
+    [1_050_000, 'en-US', '1.05M'],
+    [-12_500_000, 'en-US', '-12.5M'],
+    [105_000, 'en-IN', '1.05L'],
+  ])('shortens %d for %s without rounding it to another value', (value, locale, label) => {
+    expect(axisNumber(value, locale)).toBe(label)
   })
 })

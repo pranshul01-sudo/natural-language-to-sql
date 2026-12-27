@@ -276,7 +276,7 @@ it('explains what to do when the backend is not running', async () => {
   render(<App />)
 
   expect(await screen.findByText('Offline')).toBeVisible()
-  expect(screen.getAllByText(/Start the backend on port 8000/)[0]).toBeVisible()
+  expect(screen.getAllByText(/Check that the backend is running/)[0]).toBeVisible()
 })
 
 it('reconnects on request', async () => {
