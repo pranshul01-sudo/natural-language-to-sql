@@ -195,7 +195,8 @@ def _sides_of_junction(table: TableInfo) -> set[TableKey]:
     A junction table records a many-to-many link, so its primary key is made of references.
     """
     referring = {column for fk in table.foreign_keys for column in fk.columns}
-    if len(table.foreign_keys) < 2 or not set(table.primary_key) <= referring:
+    key_is_references = bool(table.primary_key) and set(table.primary_key) <= referring
+    if len(table.foreign_keys) < 2 or not key_is_references:
         return set()
     return {(fk.referred_schema, fk.referred_table) for fk in table.foreign_keys}
 

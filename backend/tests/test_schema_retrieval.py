@@ -82,6 +82,13 @@ def test_unclear_words_look_through_a_junction_table(company_schema):
     assert "categories" not in chosen and "departments" not in chosen
 
 
+def test_only_a_key_made_of_references_makes_a_junction_table(company_schema):
+    schema = company_schema.model_copy(deep=True)
+    next(table for table in schema.tables if table.name == "order_items").primary_key = []
+
+    assert "products" not in reasons(schema, "Which customers bought a laptop?")
+
+
 def test_no_match_sends_a_small_schema_but_not_a_large_one(company_schema):
     assert len(select_tables(company_schema, "How are we doing?", max_tables=7)) == 7
     assert select_tables(company_schema, "How are we doing?", max_tables=6) == []
