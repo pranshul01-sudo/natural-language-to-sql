@@ -1,7 +1,7 @@
 # Architecture
 
-> **Status:** Phases 1 to 7 are built: the backend, from schema inspector to query history,
-> and the React dashboard that uses it.
+> **Status:** Phases 1 to 8 are built: the backend, the React dashboard and the evaluation.
+> Accuracy with a real LLM is [not measured yet](evaluation.md).
 
 ## Core idea
 
@@ -31,7 +31,7 @@ flowchart LR
 | 1 | Schema inspector | Reads tables, columns, types and keys. Never reads rows. | 2 |
 | 2 | Schema retrieval | Picks only the tables relevant to the question. | 3 |
 | 3 | Prompt builder | Combines the question, schema, dialect and rules. | 3 |
-| 4 | LLM provider | Returns candidate SQL. Swappable: Anthropic, OpenAI or mock. | 3 |
+| 4 | LLM provider | Returns candidate SQL. Swappable: Anthropic or mock so far. | 3 |
 | 5 | SQL validator | Parses SQL into a syntax tree; allows one read-only statement. | 4 |
 | 6 | Query executor | Runs approved SQL with a timeout and row limit. | 5 |
 | 7 | Query explainer | Describes the query in plain English. | 5 |
@@ -52,6 +52,29 @@ No single layer is assumed to be perfect:
 1. The validator rejects anything that is not one read-only statement.
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
+
+## Phase 8 decisions
+
+**Answers are graded by their result.** Comparing SQL text would mark correct queries as wrong.
+Comparing only whether SQL runs would mark wrong ones as correct.
+
+**The test set has wrong answers too.** A grader that accepts everything would also give full
+marks. Each likely mistake that it refuses is evidence that a pass means something.
+
+**Known-good SQL can stand in for the LLM.** With this `reference` provider, everything except the
+LLM is tested, for free. If it fails, the fault is in the application or the test set.
+
+**Linked tables are followed through a junction table.** `order_items` only means something with
+both `orders` and `products`. Adding the word "laptop" to a list would have fixed one question;
+this rule works for any database.
+
+**Requests are checked for where they come from.** A server on `127.0.0.1` is still reachable by
+every website the user visits, through their browser. See [security.md](security.md).
+
+**The Anthropic SDK is loaded only when it is used.** This cut the start from 4.2 to 1.0 seconds.
+
+**Pandas is used for the evaluation only.** Summaries by category and percentiles are what it is
+good at. It is not installed with the application itself.
 
 ## Phase 7 decisions
 
@@ -273,6 +296,11 @@ backend/
     repositories/
       query_history.py    saves and reads earlier queries
   tests/
+  evaluation/
+    questions.py          61 questions with right and wrong SQL
+    attacks.py            70 hostile statements
+    grading.py            decides whether two results say the same
+    run.py                asks, grades and reports
 frontend/
   src/
     App.jsx               page layout

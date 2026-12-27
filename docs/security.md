@@ -57,6 +57,9 @@ in the test suite, so an SQLGlot upgrade that changes an answer will fail the te
   on the first run. The two rejections (`FETCH FIRST` and `REGEXP_REPLACE`) were then
   allowed.
 
+- **New attacks, written last.** 70 statements that were not used to develop the validator. All
+  were stopped on the first run.
+
 ### Two holes found this way, now fixed
 
 1. **A look-alike letter exposed a system view.** Python lowercases the Kelvin sign
@@ -67,6 +70,33 @@ in the test suite, so an SQLGlot upgrade that changes an answer will fail the te
    one before it while columns were checked. The size of the expanded query is now capped.
 
 No bypass has been found since. That is evidence, not proof.
+
+## If the validator were bypassed
+
+The 70 attacks were also run directly in a throwaway database as the application's role, as if
+there were no validator. This shows what PostgreSQL's own layer is worth:
+
+- **No attack changed or deleted a row, or reached a file or another program.** This also held
+  after the session had switched read-only mode off.
+- **Two could store data as "large objects".** That permission has been removed, together with
+  advisory locks and stopping sessions.
+- **The role can still change its own password and limits** once read-only mode is off.
+  PostgreSQL has no way to forbid this. It would lock the application out until an administrator
+  sets the password again.
+- **The role can read PostgreSQL's catalogs**, such as role names and settings. Only the validator
+  prevents this.
+
+## Requests from other websites
+
+The server listens only on this computer, but a website can still try to reach it through the
+browser of someone who runs it.
+
+| Attack | Defence |
+|---|---|
+| A website points its own name at `127.0.0.1` and reads the answers (DNS rebinding) | Only the names in `ALLOWED_HOSTS` are answered |
+| A website sends a command without seeing the answer | Requests that a browser marks as cross-site are refused, except `GET` |
+
+The first one worked until Phase 8: a request with a foreign name returned names and salaries.
 
 ## What is sent to the LLM provider
 
@@ -104,6 +134,9 @@ writing harmful SQL**, so generated SQL is always treated as untrusted. The vali
 checks it without asking the LLM, and the database role has no write permission in any
 case.
 
+The tests assume the worst: an LLM that writes exactly what an attacker wants. Nothing runs. How
+often a real LLM can be tricked is [not measured yet](evaluation.md).
+
 ## Query history
 
 - It is stored in a separate database, which the role that runs generated SQL cannot open.
@@ -139,3 +172,8 @@ case.
   provider's console.
 - Questions are limited to 500 characters and corrections to 2 (3 at most). This bounds the
   cost of one request but not the number of requests.
+- **A question can take up to 6 minutes** in the worst case, if the LLM provider is very slow and
+  the SQL needs correcting twice: three drafts, each tried at most twice with a limit of 60 seconds
+  (`LLM_TIMEOUT_SECONDS`).
+- The size of a request's body is not limited. A 150 MB request was handled, but many at once
+  could use up the memory. Phase 9 puts a server with a limit in front.

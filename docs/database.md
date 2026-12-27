@@ -36,8 +36,10 @@ one that matters. The integration tests check both.
 | Rows returned | 500 (`MAX_RESULT_ROWS`) | The validator, as a `LIMIT` |
 | Size of a result | 5 MB as text (`MAX_RESULT_BYTES`) | The executor, measured inside PostgreSQL |
 
-The role's limits are in `database/init/04_limits.sql`. If your container was created
-before Phase 4, apply them without losing data:
+The role's limits are in `database/init/04_limits.sql`. The same file takes away functions that
+PostgreSQL gives to every role and that queries never need: storing large objects, holding
+advisory locks and stopping sessions. If your container was created before Phase 8, apply it
+without losing data:
 
 ```powershell
 docker compose exec postgres psql -U nl2sql_admin -d company_db -f /docker-entrypoint-initdb.d/04_limits.sql
@@ -127,6 +129,9 @@ docker compose down --volumes
 ```powershell
 docker compose up -d --wait
 ```
+
+**The container's clock is in UTC.** `CURRENT_DATE` can therefore be a day behind yours. In India,
+"today" in a question means yesterday until 5:30 in the morning.
 
 ## Schema inspection
 

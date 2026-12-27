@@ -24,7 +24,7 @@ Does not check the database, so it returns 200 even when PostgreSQL is down.
 {
   "status": "ok",
   "app_name": "Natural Language to SQL",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "environment": "development"
 }
 ```
@@ -304,5 +304,7 @@ can check. Internal details are logged on the server and never returned.
 | 503 | `llm_unavailable` | The provider is unreachable or overloaded |
 | 502 | `llm_invalid_response` | The LLM's reply was cut off or malformed |
 | 422 | `llm_refused` | The LLM declined to answer |
+| 403 | `cross_site_request` | Another website tried to send a command through the user's browser |
 
-Invalid input also returns 422, with FastAPI's own `detail` list and no `code`.
+Invalid input also returns 422, with FastAPI's own `detail` list and no `code`. A request for a
+host name that is not in `ALLOWED_HOSTS` gets a plain-text 400.

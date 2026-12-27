@@ -3,11 +3,11 @@
 Ask a PostgreSQL database questions in plain English. The application generates
 SQL with an LLM, validates it independently, and runs it with read-only access.
 
-> **Status: in development, Phase 7 of 9 complete.** The application works from question to
+> **Status: in development, Phase 8 of 9 complete.** The application works from question to
 > result: it picks the tables a question needs, drafts SQL with an LLM, validates it, runs
-> it, explains it and keeps a history, all from a dashboard in the browser. Its answers have
-> not been measured for correctness yet. The Anthropic provider is tested against simulated
-> API replies, not yet against the live API.
+> it, explains it and keeps a history, all from a dashboard in the browser. The Anthropic
+> provider is tested against simulated API replies, not yet against the live API, so **the
+> accuracy of real answers has not been measured yet**.
 
 ## Progress
 
@@ -18,7 +18,7 @@ SQL with an LLM, validates it independently, and runs it with read-only access.
 - [x] Phase 5: query execution and explanation
 - [x] Phase 6: query history and correction
 - [x] Phase 7: frontend dashboard
-- [ ] Phase 8: testing, evaluation and security review
+- [x] Phase 8: testing, evaluation and security review (accuracy with a real LLM still open)
 - [ ] Phase 9: Docker and release
 
 ## What the dashboard does
@@ -28,11 +28,22 @@ SQL with an LLM, validates it independently, and runs it with read-only access.
 - Sort and page through the results, download them as CSV, or show a chart if one suits.
 - Reopen or rerun earlier queries, and browse the database's tables.
 
+## Measured so far
+
+Without an LLM, because no API key has been used yet. [Method, details and limits](docs/evaluation.md).
+
+| Check | Result |
+|---|---|
+| New attacks stopped by the SQL validator | 70 of 70 |
+| Correct SQL refused by the validator | 0 of 60 |
+| Questions where the LLM is shown every table it needs | 45 of 46, then 46 of 46 after a fix |
+| Time the application adds, from question to rows (median) | 14 ms |
+
 ## Technology
 
 In use now: Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Anthropic SDK, SQLGlot,
-Docker Compose, Pytest, React, Vite, Tailwind CSS, Recharts and Vitest. Planned: Pandas,
-for the evaluation.
+Docker Compose, Pytest, React, Vite, Tailwind CSS, Recharts and Vitest. Pandas is used for the
+evaluation reports.
 
 ## Setup (Windows PowerShell)
 
@@ -122,9 +133,18 @@ To attack the SQL validator with random queries, with PostgreSQL's planner as th
 Push-Location backend; .venv\Scripts\python.exe -m tests.fuzz_validator --seconds 30; Pop-Location
 ```
 
+To grade the application on 61 questions with known answers, without an LLM or any cost:
+
+```powershell
+Push-Location backend; .venv\Scripts\python.exe -m evaluation.run --provider reference; Pop-Location
+```
+
+[evaluation.md](docs/evaluation.md) shows how to measure a real LLM.
+
 ## Documentation
 
 - [Architecture and design decisions](docs/architecture.md)
 - [API reference](docs/api.md)
 - [Database, roles and sample data](docs/database.md)
 - [Security design and limits](docs/security.md)
+- [Evaluation: method and results](docs/evaluation.md)
