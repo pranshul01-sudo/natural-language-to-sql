@@ -1,7 +1,8 @@
 # Architecture
 
-> **Status:** Phase 1 is built (React app, FastAPI app, health check). Everything
-> marked with a later phase below is the design, not working code.
+> **Status:** Phases 1 and 2 are built: the React and FastAPI apps, the PostgreSQL
+> connection and the schema inspector. Everything marked with a later phase below is
+> the design, not working code.
 
 ## Core idea
 
@@ -52,6 +53,26 @@ No single layer is assumed to be perfect:
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
 
+## Phase 2 decisions
+
+**The app logs in as a read-only role, not the admin.** Even if later validation has a
+bug, PostgreSQL itself refuses writes. See [database.md](database.md) for the roles.
+
+**Settings come from the server, not the browser.** Accepting a host and password over
+the API would let callers point the server at other machines. The trade-off is that
+changing the target database means editing `.env` and restarting.
+
+**SQLAlchemy's inspector instead of hand-written catalog queries.** It already handles
+composite keys, enums and comments. One custom query is added, because the inspector
+does not check permissions: it hides tables the role cannot read.
+
+**A time-limited cache instead of change detection.** Detecting schema changes would
+cost about as much as reading the schema again. A 5-minute cache plus a manual refresh
+is simpler. The trade-off is that a change can go unnoticed for up to 5 minutes.
+
+**Connection failures are translated once.** `Database.connect()` turns driver errors
+into `DatabaseUnavailableError`, and one handler turns that into a safe 503 response.
+
 ## Phase 1 decisions
 
 **Vite proxy instead of CORS.** The browser only talks to Vite, which forwards
@@ -66,7 +87,7 @@ its own instance and can override settings.
 value such as `APP_ENV=banana` stops the app immediately instead of failing later.
 
 **Liveness only.** `/api/health` does not contact PostgreSQL. A database outage
-should not look like the API is down. Database status gets its own check in Phase 2.
+should not look like the API is down. `/api/database/status` reports on the database.
 
 ## Folder structure
 
@@ -79,8 +100,15 @@ backend/
     config.py             typed settings
     version.py            application version
     api/routes.py         /api router and health check
+    api/database_routes.py  status, connect and schema endpoints
+    api/dependencies.py   shared objects given to routes
     api/schemas.py        request and response models
-    database/             connection, schema inspector      (Phase 2)
+    errors.py             application errors and safe JSON responses
+    database/
+      connection.py       connection pool and connection check
+      schema_inspector.py reads tables, columns and keys
+      schema_cache.py     keeps the schema in memory
+      models.py           structure of the schema metadata
     llm/                  providers, prompts, generator     (Phase 3)
     services/             retrieval, validator, executor    (Phases 3-5)
     repositories/         query history                     (Phase 6)
@@ -91,5 +119,7 @@ frontend/
     components/           UI pieces
     hooks/                React state logic
     services/api.js       all HTTP calls
+database/init/            sample tables, data and roles
+docker-compose.yml        PostgreSQL container
 docs/
 ```

@@ -1,0 +1,97 @@
+# Database
+
+## What runs where
+
+Docker Compose starts one PostgreSQL 17 container on `127.0.0.1:5434`. It is only
+reachable from this computer. It holds two databases:
+
+| Database | Purpose |
+|---|---|
+| `company_db` | Sample data that users ask questions about (the *target* database) |
+| `company_test_db` | Scratch space for integration tests, which create and drop tables |
+
+The application's own database, for query history, is added in Phase 6.
+
+## Roles
+
+| Role | Used by | Can do |
+|---|---|---|
+| `nl2sql_admin` | Docker, once, during setup | Everything. The app never uses it. |
+| `nl2sql_reader` | The application | `SELECT` on `company_db`; no writes, no new tables. Tests also use it in `company_test_db`. |
+| `nl2sql_test` | Integration tests | Owns `company_test_db`; cannot open `company_db` |
+
+`nl2sql_reader` is protected twice. Its sessions start in read-only mode, and it has
+no write privileges. The first can be switched off by a session, so the second is the
+one that matters. The integration tests check both.
+
+## Sample schema
+
+```mermaid
+erDiagram
+    departments ||--o{ employees : employs
+    employees |o--o{ employees : manages
+    employees |o--o{ orders : "sells (empty if online)"
+    customers ||--o{ orders : places
+    categories ||--o{ products : groups
+    orders ||--|{ order_items : contains
+    products ||--o{ order_items : "sold as"
+
+    departments { int department_id PK }
+    employees { int employee_id PK
+                int department_id FK
+                int manager_id FK
+                numeric salary }
+    customers { int customer_id PK }
+    categories { int category_id PK }
+    products { int product_id PK
+               int category_id FK
+               numeric price }
+    orders { int order_id PK
+             int customer_id FK
+             int employee_id FK
+             date order_date
+             order_status status }
+    order_items { int order_id PK, FK
+                  int product_id PK, FK
+                  int quantity
+                  numeric unit_price }
+```
+
+Some choices make questions realistically hard:
+
+- **Orders have no total column.** Revenue is `SUM(quantity * unit_price)`, which needs joins.
+- **`unit_price` differs from `products.price`.** It records the price at the time of sale.
+- **Some orders are cancelled.** Whether they count as revenue is a real ambiguity.
+- **Some rows have no match.** One department has no employees, some customers have
+  never ordered and two products have never sold.
+
+All people and email addresses are fictional.
+
+## Resetting the data
+
+Dates are relative to the day the volume was created, so "last 30 days" questions
+return less as the data ages. The scripts in `database/init` run only when the volume
+is empty. To apply changes to them, change passwords, or refresh the dates, recreate
+the volume. **This permanently deletes everything in this project's databases:**
+
+```powershell
+docker compose down --volumes
+```
+```powershell
+docker compose up -d --wait
+```
+
+## Schema inspection
+
+The inspector reads structure from PostgreSQL's catalogs and never reads rows.
+
+- **Only readable tables are reported.** PostgreSQL's catalogs list every table, even
+  those a role cannot query. The inspector checks `has_table_privilege`, so the LLM
+  never hears about tables the application may not read.
+- **Only configured schemas are read** (`TARGET_DB_SCHEMAS`). System schemas are
+  rejected at startup.
+- **Results are cached for 5 minutes** (`SCHEMA_CACHE_TTL_SECONDS`). After changing a
+  table, call `GET /api/database/schema?refresh=true` to see it immediately.
+
+Current limits: views are not reported, and a table where the role can read only some
+columns is hidden completely.
