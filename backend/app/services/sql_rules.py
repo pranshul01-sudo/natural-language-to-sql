@@ -19,7 +19,7 @@ ALLOWED_NODES = frozenset(
         exp.Window, exp.WindowSpec, exp.With, exp.WithinGroup,
         # Names and values
         exp.Alias, exp.Array, exp.Boolean, exp.Column, exp.DataType, exp.DataTypeParam,
-        exp.Identifier, exp.Interval, exp.Literal, exp.Null, exp.Paren, exp.Star, exp.Tuple,
+        exp.Identifier, exp.Interval, exp.Kwarg, exp.Literal, exp.Null, exp.Paren, exp.Star, exp.Tuple,
         exp.Var,
         # Operators
         exp.Add, exp.All, exp.And, exp.Any, exp.AtTimeZone, exp.Between, exp.Case, exp.Cast,
@@ -54,7 +54,7 @@ ALLOWED_FUNCTIONS = frozenset(
     left right substring substr position strpos replace concat concat_ws split_part
     starts_with reverse regexp_replace
     extract date_part date_trunc age to_char to_date to_timestamp make_date make_interval
-    coalesce nullif generate_series
+    coalesce nullif generate_series all
     """.split()
 )
 

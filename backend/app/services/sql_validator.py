@@ -15,9 +15,10 @@ from typing import Literal
 
 import sqlglot
 from pydantic import BaseModel
-from sqlglot import exp
+from sqlglot import TokenType, exp
 from sqlglot.errors import ErrorLevel, OptimizeError, ParseError, SqlglotError
 from sqlglot.optimizer.qualify import qualify
+from sqlglot.parser import Parser
 from sqlglot.schema import MappingSchema
 
 from app.database.models import DatabaseSchema, TableInfo
@@ -41,6 +42,7 @@ MAX_EXPANDED_NODES = 5_000
 
 # Names that SQLGlot and PostgreSQL certainly read the same way without quotes.
 _PLAIN_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*")
+_TYPE_WORDS = Parser.TYPE_TOKENS | {TokenType.INTERVAL}
 _ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 IssueCode = Literal[
@@ -129,6 +131,7 @@ def _parse_single_query(sql: str) -> exp.Expr:
     if "\x00" in sql:
         raise _reject("syntax_error", "The query contains an invalid character.")
     try:
+        _reject_misread_casts(sql)
         # A trailing semicolon or comment adds an empty statement, which is harmless.
         statements = [
             statement
@@ -147,6 +150,22 @@ def _parse_single_query(sql: str) -> exp.Expr:
     _quote_unusual_names(statements[0])
     _replace_fetch_with_limit(statements[0])
     return statements[0]
+
+
+def _reject_misread_casts(sql: str) -> None:
+    """Refuse TIMESTAMP '2025-03-09 14:05'::date, which SQLGlot applies in the wrong order.
+
+    PostgreSQL makes a timestamp and then takes its date. SQLGlot does the opposite, which
+    would give a different answer without any error.
+    """
+    tokens = sqlglot.tokenize(sql, read=DIALECT)
+    for before, value, after in zip(tokens, tokens[1:], tokens[2:], strict=False):
+        typed = before.token_type in _TYPE_WORDS or before.text.upper() in {"ZONE", "PRECISION"}
+        if typed and value.token_type == TokenType.STRING and after.token_type == TokenType.DCOLON:
+            raise _reject(
+                "unsupported_syntax",
+                f"Write CAST({before.text} '...' AS type) instead of {before.text} '...'::type.",
+            )
 
 
 def _fold(name: str) -> str:

@@ -163,6 +163,10 @@ REJECTED = [
     ("SELECT c.password FROM customers c", "unknown_column"),
     ("SELECT customer_id FROM customers JOIN orders ON TRUE", "unknown_column"),
     ("SELECT xmin FROM orders", "unknown_column"),
+    # SQLGlot would apply these two casts in the wrong order and change the answer
+    ("SELECT TIMESTAMP '2025-03-09 14:05:07'::date", "unsupported_syntax"),
+    ("SELECT INTERVAL '1 day'::text", "unsupported_syntax"),
+    ("SELECT TIMESTAMP WITH TIME ZONE '2025-03-09 14:05:07+00'::date", "unsupported_syntax"),
     # Row limits that cannot be checked
     ("SELECT order_id FROM orders LIMIT 5 + 5", "unsupported_limit"),
     ("SELECT order_id FROM orders LIMIT (SELECT 1000000)", "unsupported_limit"),
@@ -219,3 +223,38 @@ FORBIDDEN_EXPRESSIONS = {
     "session value": "current_user",
     "write": "(WITH d AS (DELETE FROM orders RETURNING 1) SELECT * FROM d)",
 }
+
+# The validator rewrites SQL, so each of these must give the same value before and after.
+# They cover number formats, date formats, operator order, casts and empty values.
+SAME_VALUE_EXPRESSIONS = [
+    "7 / 2", "-7 / 2", "-7 % 3", "7 / 2 * 2", "100 * 1 / 3", "100 * (1 / 3)", "20 / (10 / 4)",
+    "10 - 4 - 3", "10 - (4 - 3)", "10 - 7 % 4 * 2", "5 - -3", "- -3", "-2 ^ 2", "2 ^ 3 ^ 2",
+    "2 * (3 + 4) / 5", "0.1::float + 0.2::float", "1::real / 3", "1e3", "1_000", "-1::int",
+    "NOT 1 = 2", "true OR false AND false", "(true OR false) AND false", "NOT (true AND false)",
+    "NULL IS NULL", "(1 > 2) IS NOT TRUE", "1 IS DISTINCT FROM NULL", "3 NOT IN (1, 2)",
+    "3 NOT BETWEEN 1 AND 2", "NOT 'a' LIKE 'b%'", "3 <> ALL(ARRAY[1, 2])", "(1, 2) < (1, 3)",
+    "'a' || 1 + 2", "'a' || NULL", "CONCAT('a', NULL, 1)", "CONCAT_WS('-', 'a', NULL, 'b')",
+    "'it''s'", "'back\\slash'", "'a%c' LIKE 'a\\%c'", "'a_c' LIKE 'a!_c' ESCAPE '!'",
+    "'Abc' ILIKE 'a%'", "'ABC' ~* '^a'", "'abc' !~ '^a'", "'abcdef'::varchar(2)", "2.5::int",
+    "3.14159::numeric(5, 2)", "ROUND(2.5)", "ROUND(-2.5)", "ROUND(1234.5, -2)", "TRUNC(-3.7)",
+    "TRUNC(3.14159, 2)", "MOD(-7, 3)", "LOG(100)", "LOG(2, 8)", "WIDTH_BUCKET(5, 0, 10, 5)",
+    "GREATEST(1, NULL, 3)", "INITCAP('new york-city')", "LEFT('abcdef', -2)", "RIGHT('abc', 2)",
+    "SUBSTRING('abcdef' FROM 2 FOR 3)", "SUBSTR('abcdef', 2)", "STRPOS('abc', 'c')",
+    "POSITION('c' IN 'abc')", "SPLIT_PART('a@b', '@', 2)", "TRIM(LEADING 'x' FROM 'xxaxx')",
+    "BTRIM('xxaxx', 'x')", "REGEXP_REPLACE('a1b2', '[0-9]', '')",
+    "REGEXP_REPLACE('a1b2', '[0-9]', '', 'g')", "CASE 2 WHEN 1 THEN 'a' WHEN 2 THEN 'b' END",
+    "DATE '2025-01-31' + 1", "DATE '2025-01-31' + INTERVAL '1 month'", "INTERVAL '36 hours'",
+    "DATE '2025-01-31' - DATE '2025-01-01'", "INTERVAL '1 month 2 days'", "INTERVAL '90' MINUTE",
+    "INTERVAL '1 day' * 3", "MAKE_INTERVAL(days => 3)", "MAKE_DATE(2025, 2, 3)",
+    "AGE(DATE '2025-03-01', DATE '2023-12-31')", "TO_TIMESTAMP(1700000000)",
+    "TIMESTAMP '2025-01-01 00:00:00' AT TIME ZONE 'Asia/Kolkata'",
+    "'2025-03-09'::date::timestamp", "CAST(TIMESTAMP '2025-03-09 14:05:07' AS date)",
+    "DATE_TRUNC('week', DATE '2025-03-09')", "DATE_TRUNC('quarter', DATE '2025-03-09')",
+    "EXTRACT(DOW FROM DATE '2025-03-09')", "EXTRACT(ISODOW FROM DATE '2025-03-09')",
+    "EXTRACT(EPOCH FROM INTERVAL '2 hours') / 3600", "DATE_PART('week', DATE '2025-03-09')",
+    "TO_CHAR(DATE '2025-03-09', 'YYYY-MM')", "TO_CHAR(DATE '2025-03-09', 'Mon YYYY')",
+    "TO_CHAR(DATE '2025-03-09', 'FMMonth DD, YYYY')", "TO_CHAR(DATE '2025-03-09', 'Day')",
+    "TO_CHAR(DATE '2025-03-09', 'IYYY-IW')", "TO_CHAR(DATE '2025-03-09', '\"Q\"Q YY')",
+    "TO_CHAR(TIMESTAMP '2025-03-09 14:05:07', 'HH12:MI AM')", "TO_CHAR(1234.5, 'FM9,999.00')",
+    "TO_DATE('09-03-2025', 'DD-MM-YYYY')",
+]  # fmt: skip
