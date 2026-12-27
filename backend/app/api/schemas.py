@@ -1,12 +1,13 @@
-"""Pydantic models that define the shape of API requests and responses."""
+"""Pydantic models for API requests, and for responses that no service defines."""
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
-from app.llm.sql_generator import GeneratedQuery
-from app.services.query_executor import QueryResult
-from app.services.sql_validator import MAX_SQL_LENGTH, ValidationResult
+from app.services.sql_validator import MAX_SQL_LENGTH
+
+# PostgreSQL's integer range. Larger ids cannot exist.
+HistoryId = Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
 class HealthResponse(BaseModel):
@@ -28,23 +29,10 @@ class GenerateRequest(BaseModel):
     ]
 
 
-class GenerateResponse(GeneratedQuery):
-    # Null when there is no SQL to check.
-    validation: ValidationResult | None = None
-    # What the SQL does, one sentence per step. Empty when there is no valid SQL.
-    explanation: list[str] = []
-
-
-class SqlRequest(BaseModel):
+class ValidateRequest(BaseModel):
     sql: Annotated[str, StringConstraints(min_length=1, max_length=MAX_SQL_LENGTH)]
 
 
-class ValidateResponse(ValidationResult):
-    explanation: list[str] = []
-
-
-class ExecuteResponse(QueryResult):
-    # The SQL that ran, which can differ from the SQL in the request.
-    sql: str
-    explanation: list[str]
-    validation_ms: float
+class ExecuteRequest(ValidateRequest):
+    # The id from /generate, so that the run is saved with its question.
+    history_id: HistoryId | None = None

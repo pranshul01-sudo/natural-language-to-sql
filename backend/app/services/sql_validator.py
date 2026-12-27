@@ -58,6 +58,7 @@ IssueCode = Literal[
     "ambiguous_table",
     "unknown_column",
     "unsupported_limit",
+    "rejected_by_database",  # added later, when PostgreSQL plans the query
 ]
 
 
@@ -73,7 +74,7 @@ class ValidationResult(BaseModel):
     safe_sql: str | None = None
     tables: list[str] = []
     row_limit: int | None = None
-    # True if the limit came from the application and not from the query.
+    # True if the limit is the application's own maximum.
     row_limit_enforced: bool = False
     validation_ms: float = 0
 
@@ -381,7 +382,9 @@ def _apply_row_limit(tree: exp.Expr, max_rows: int) -> tuple[int, bool]:
     limit = tree.args.get("limit")
     asked = limit.expression if limit else None
     if isinstance(asked, exp.Literal) and asked.is_int:
-        if int(asked.name) <= max_rows:
+        # Exactly the maximum counts as the application's limit, because safe_sql may be
+        # sent back to be run, and its added LIMIT must still be recognised.
+        if int(asked.name) < max_rows:
             return int(asked.name), False
     elif asked is not None and not isinstance(asked, exp.Null) and asked.name.upper() != "ALL":
         raise _reject("unsupported_limit", "LIMIT must be a plain whole number.")

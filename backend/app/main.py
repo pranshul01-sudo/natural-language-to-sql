@@ -15,7 +15,9 @@ from app.errors import register_error_handlers
 from app.llm.factory import create_provider
 from app.llm.provider import LLMProvider
 from app.llm.sql_generator import SqlGenerator
+from app.repositories.query_history import QueryHistory, create_history_engine
 from app.services.query_executor import QueryExecutor
+from app.services.query_service import QueryService
 from app.services.sql_validator import SqlValidator
 from app.version import __version__
 
@@ -26,6 +28,7 @@ def create_app(
     """Build the application. Tests pass their own settings and a fake LLM provider."""
     settings = settings or get_settings()
     database = Database(settings)
+    history = QueryHistory(create_history_engine(settings))
 
     def load_schema() -> DatabaseSchema:
         with database.connect() as connection:
@@ -36,6 +39,7 @@ def create_app(
         # The app starts even if the database is down, so it can report the problem.
         yield
         database.close()
+        history.close()
 
     app = FastAPI(
         title=settings.app_name,
@@ -47,13 +51,19 @@ def create_app(
     app.state.database = database
     schema_cache = SchemaCache(load_schema, settings.schema_cache_ttl_seconds)
     app.state.schema_cache = schema_cache
-    app.state.sql_generator = SqlGenerator(
-        load_schema=schema_cache.get,
-        provider=llm_provider or create_provider(settings),
-        max_tables=settings.schema_context_max_tables,
+    app.state.query_history = history
+    app.state.query_service = QueryService(
+        schema_cache=schema_cache,
+        generator=SqlGenerator(
+            load_schema=schema_cache.get,
+            provider=llm_provider or create_provider(settings),
+            max_tables=settings.schema_context_max_tables,
+        ),
+        validator=SqlValidator(max_rows=settings.max_result_rows),
+        executor=QueryExecutor(database, max_bytes=settings.max_result_bytes),
+        history=history,
+        max_corrections=settings.max_sql_corrections,
     )
-    app.state.sql_validator = SqlValidator(max_rows=settings.max_result_rows)
-    app.state.query_executor = QueryExecutor(database, max_bytes=settings.max_result_bytes)
 
     register_error_handlers(app)
     app.include_router(api_router)

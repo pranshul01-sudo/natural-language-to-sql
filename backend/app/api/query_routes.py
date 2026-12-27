@@ -1,24 +1,28 @@
-"""Endpoints that draft, check and run SQL."""
+"""Endpoints that draft, check and run SQL, and show earlier queries."""
 
-from fastapi import APIRouter
+from typing import Annotated
 
-from app.api.dependencies import (
-    QueryExecutorDep,
-    SchemaCacheDep,
-    SqlGeneratorDep,
-    SqlValidatorDep,
-)
+from fastapi import APIRouter, Path, Query
+
+from app.api.dependencies import QueryHistoryDep, QueryServiceDep
 from app.api.schemas import (
     ErrorResponse,
-    ExecuteResponse,
+    ExecuteRequest,
     GenerateRequest,
-    GenerateResponse,
-    SqlRequest,
-    ValidateResponse,
+    HistoryId,
+    ValidateRequest,
 )
-from app.services.query_explainer import explain
+from app.repositories.query_history import HistoryEntry, HistoryPage
+from app.services.query_service import AnsweredQuestion, CheckedSql, ExecutedQuery
 
 router = APIRouter(prefix="/query", tags=["query"])
+
+_RUN_ERRORS = {
+    422: {"model": ErrorResponse, "description": "The SQL was rejected or failed"},
+    503: {"model": ErrorResponse, "description": "A database is unavailable"},
+    504: {"model": ErrorResponse, "description": "The query took too long"},
+}
+_NOT_FOUND = {404: {"model": ErrorResponse, "description": "No such query in the history"}}
 
 
 @router.post(
@@ -29,25 +33,14 @@ router = APIRouter(prefix="/query", tags=["query"])
         503: {"model": ErrorResponse, "description": "The database or the LLM is unavailable"},
     },
 )
-def generate_sql(
-    request: GenerateRequest,
-    generator: SqlGeneratorDep,
-    validator: SqlValidatorDep,
-    schema_cache: SchemaCacheDep,
-) -> GenerateResponse:
+def generate_sql(request: GenerateRequest, service: QueryServiceDep) -> AnsweredQuestion:
     """Draft SQL for a question and check it. The SQL is not executed.
 
     Check `outcome`: "sql" has a query, "clarification" needs a more specific question,
     and "unsupported" means the database cannot answer it. A query is usable only if
-    `validation.is_valid` is true.
+    `validation.is_valid` is true. If the first draft was wrong, `failed_attempts` shows it.
     """
-    query = generator.generate(request.question)
-    if not query.sql:
-        return GenerateResponse(**query.model_dump())
-    validation = validator.validate(query.sql, schema_cache.get())
-    return GenerateResponse(
-        **query.model_dump(), validation=validation, explanation=explain(validation)
-    )
+    return service.answer(request.question)
 
 
 @router.post(
@@ -57,42 +50,52 @@ def generate_sql(
         503: {"model": ErrorResponse, "description": "The database is unavailable"},
     },
 )
-def validate_sql(
-    request: SqlRequest, validator: SqlValidatorDep, schema_cache: SchemaCacheDep
-) -> ValidateResponse:
+def validate_sql(request: ValidateRequest, service: QueryServiceDep) -> CheckedSql:
     """Check SQL without executing it.
 
     Rejected SQL is a normal answer, so it returns 200 with `is_valid` false and the
     reasons in `issues`. When valid, `safe_sql` is the text that would be executed.
     """
-    validation = validator.validate(request.sql, schema_cache.get())
-    return ValidateResponse(**validation.model_dump(), explanation=explain(validation))
+    return service.check(request.sql)
 
 
-@router.post(
-    "/execute",
-    responses={
-        422: {"model": ErrorResponse, "description": "The SQL was rejected or failed"},
-        503: {"model": ErrorResponse, "description": "The database is unavailable"},
-        504: {"model": ErrorResponse, "description": "The query took too long"},
-    },
-)
-def execute_sql(
-    request: SqlRequest,
-    validator: SqlValidatorDep,
-    executor: QueryExecutorDep,
-    schema_cache: SchemaCacheDep,
-) -> ExecuteResponse:
+@router.post("/execute", responses=_RUN_ERRORS)
+def execute_sql(request: ExecuteRequest, service: QueryServiceDep) -> ExecutedQuery:
     """Validate SQL, run it and return the rows.
 
     The SQL is always validated here, even if the caller has validated it before, because
     nothing in a request proves that it was.
     """
-    validation = validator.validate(request.sql, schema_cache.get())
-    result = executor.run(validation)
-    return ExecuteResponse(
-        **result.model_dump(),
-        sql=validation.safe_sql,
-        explanation=explain(validation),
-        validation_ms=validation.validation_ms,
-    )
+    return service.execute(request.sql, request.history_id)
+
+
+@router.get(
+    "/history",
+    responses={503: {"model": ErrorResponse, "description": "The history is unavailable"}},
+)
+def list_history(
+    history: QueryHistoryDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    before_id: Annotated[HistoryId | None, Query()] = None,
+) -> HistoryPage:
+    """Earlier queries, newest first. The rows they returned are not stored."""
+    return history.list(limit, before_id)
+
+
+@router.get(
+    "/history/{history_id}",
+    responses=_NOT_FOUND
+    | {503: {"model": ErrorResponse, "description": "The history is unavailable"}},
+)
+def get_history_entry(
+    history_id: Annotated[HistoryId, Path()], history: QueryHistoryDep
+) -> HistoryEntry:
+    return history.get(history_id)
+
+
+@router.post("/history/{history_id}/run", responses=_NOT_FOUND | _RUN_ERRORS)
+def run_history_entry(
+    history_id: Annotated[HistoryId, Path()], service: QueryServiceDep
+) -> ExecutedQuery:
+    """Validate a saved query again and run it. The result is saved as a new entry."""
+    return service.run_again(history_id)

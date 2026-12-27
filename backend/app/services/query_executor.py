@@ -75,6 +75,18 @@ class QueryExecutor:
         self._database = database
         self._max_bytes = max_bytes
 
+    def plan(self, query: ValidationResult) -> None:
+        """Let PostgreSQL check a query without running it. Raises if it finds a mistake."""
+        if not query.is_valid or not query.safe_sql:
+            raise QueryRejectedError(" ".join(issue.message for issue in query.issues))
+        with self._database.connect() as connection:
+            try:
+                connection.exec_driver_sql(
+                    f"EXPLAIN {query.safe_sql}", execution_options={"no_parameters": True}
+                )
+            except DBAPIError as exc:
+                raise _translate(exc) from exc
+
     def run(self, query: ValidationResult) -> QueryResult:
         """Run a query that passed validation.
 

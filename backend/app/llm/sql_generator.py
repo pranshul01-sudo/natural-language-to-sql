@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.database.models import DatabaseSchema
-from app.llm.prompt_builder import build_prompt
+from app.llm.prompt_builder import FailedAttempt, build_prompt
 from app.llm.provider import LLMProvider
 from app.services.schema_retrieval import Reason, SelectedTable, select_tables
 
@@ -45,7 +45,9 @@ class SqlGenerator:
         self._provider = provider
         self._max_tables = max_tables
 
-    def generate(self, question: str) -> GeneratedQuery:
+    def generate(
+        self, question: str, failed_attempts: list[FailedAttempt] | None = None
+    ) -> GeneratedQuery:
         schema = self._load_schema()
 
         started = time.perf_counter()
@@ -63,7 +65,7 @@ class SqlGenerator:
                 retrieval_ms=retrieval_ms,
             )
 
-        prompt = build_prompt(question, [item.table for item in selected])
+        prompt = build_prompt(question, [item.table for item in selected], failed_attempts)
         started = time.perf_counter()
         reply = self._provider.generate_sql(prompt)
 

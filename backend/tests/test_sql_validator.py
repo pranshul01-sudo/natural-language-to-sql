@@ -86,7 +86,8 @@ def test_cte_that_hides_a_table_is_left_alone(validate):
     [
         ("", 500, True),
         ("LIMIT 5", 5, False),
-        ("LIMIT 500", 500, False),
+        ("LIMIT 499", 499, False),
+        ("LIMIT 500", 500, True),
         ("FETCH FIRST 5 ROWS ONLY", 5, False),
         ("FETCH NEXT ROW ONLY", 1, False),
         ("FETCH FIRST 9999 ROWS ONLY", 500, True),

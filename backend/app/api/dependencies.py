@@ -7,9 +7,8 @@ from fastapi import Depends, Request
 from app.config import Settings
 from app.database.connection import Database
 from app.database.schema_cache import SchemaCache
-from app.llm.sql_generator import SqlGenerator
-from app.services.query_executor import QueryExecutor
-from app.services.sql_validator import SqlValidator
+from app.repositories.query_history import QueryHistory
+from app.services.query_service import QueryService
 
 
 def _settings(request: Request) -> Settings:
@@ -24,21 +23,16 @@ def _schema_cache(request: Request) -> SchemaCache:
     return request.app.state.schema_cache
 
 
-def _sql_generator(request: Request) -> SqlGenerator:
-    return request.app.state.sql_generator
+def _query_history(request: Request) -> QueryHistory:
+    return request.app.state.query_history
 
 
-def _sql_validator(request: Request) -> SqlValidator:
-    return request.app.state.sql_validator
-
-
-def _query_executor(request: Request) -> QueryExecutor:
-    return request.app.state.query_executor
+def _query_service(request: Request) -> QueryService:
+    return request.app.state.query_service
 
 
 SettingsDep = Annotated[Settings, Depends(_settings)]
 DatabaseDep = Annotated[Database, Depends(_database)]
 SchemaCacheDep = Annotated[SchemaCache, Depends(_schema_cache)]
-SqlGeneratorDep = Annotated[SqlGenerator, Depends(_sql_generator)]
-SqlValidatorDep = Annotated[SqlValidator, Depends(_sql_validator)]
-QueryExecutorDep = Annotated[QueryExecutor, Depends(_query_executor)]
+QueryHistoryDep = Annotated[QueryHistory, Depends(_query_history)]
+QueryServiceDep = Annotated[QueryService, Depends(_query_service)]
