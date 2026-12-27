@@ -30,6 +30,39 @@ class DatabaseUnavailableError(AppError):
     )
 
 
+class LLMConfigurationError(AppError):
+    status_code = 503
+    code = "llm_not_configured"
+    message = (
+        "The LLM provider has no credentials. Set ANTHROPIC_API_KEY in .env, or use "
+        "LLM_PROVIDER=mock."
+    )
+
+
+class LLMRateLimitError(AppError):
+    status_code = 503
+    code = "llm_rate_limited"
+    message = "The LLM provider's rate or spending limit was reached. Try again later."
+
+
+class LLMUnavailableError(AppError):
+    status_code = 503
+    code = "llm_unavailable"
+    message = "The LLM provider could not be reached or is overloaded. Try again shortly."
+
+
+class LLMRefusedError(AppError):
+    status_code = 422
+    code = "llm_refused"
+    message = "The LLM declined to answer this question. Try rewording it."
+
+
+class LLMResponseError(AppError):
+    status_code = 502
+    code = "llm_invalid_response"
+    message = "The LLM returned a reply that could not be used. Try again."
+
+
 def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
     # "detail" matches FastAPI's own errors, so clients read one field everywhere.
     return JSONResponse(status_code=status_code, content={"detail": message, "code": code})

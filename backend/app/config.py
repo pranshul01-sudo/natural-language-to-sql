@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     db_connect_timeout_seconds: int = Field(default=5, ge=2, le=60)
     schema_cache_ttl_seconds: int = Field(default=300, ge=0)
 
+    # The mock provider is the default, so nothing costs money until you opt in.
+    llm_provider: Literal["mock", "anthropic"] = "mock"
+    llm_timeout_seconds: float = Field(default=60, gt=0, le=600)
+    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_model: str = "claude-opus-5-6"
+    # The most tables one question may match. Tables needed for joins can be added on top.
+    schema_context_max_tables: int = Field(default=10, ge=1)
+
     @field_validator("target_db_schemas")
     @classmethod
     def reject_system_schemas(cls, schemas: list[str]) -> list[str]:

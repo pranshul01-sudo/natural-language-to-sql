@@ -5,6 +5,7 @@ role, then run the application against them as the read-only role.
 """
 
 import socket
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +14,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, create_engine, text
 
 from app.config import PROJECT_ROOT, Settings
+from app.database.models import DatabaseSchema
+from app.llm.provider import LLMReply, SqlDraft, SqlPrompt
 from app.main import create_app
 
 TEST_DATABASE = "company_test_db"
@@ -146,3 +149,32 @@ def online_client(online_settings):
 def offline_client(offline_settings):
     with TestClient(create_app(offline_settings)) as client:
         yield client
+
+
+@pytest.fixture(scope="session")
+def company_schema() -> DatabaseSchema:
+    """The sample database's schema, saved to a file so unit tests need no database."""
+    path = Path(__file__).parent / "fixtures" / "company_schema.json"
+    return DatabaseSchema.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+class FakeProvider:
+    """Returns a prepared draft, or raises a prepared error, and records the prompts."""
+
+    name = "fake"
+
+    def __init__(self, draft: SqlDraft | None = None, error: Exception | None = None):
+        self.draft = draft or SqlDraft(outcome="sql", sql="SELECT 1", message=None)
+        self.error = error
+        self.prompts: list[SqlPrompt] = []
+
+    def generate_sql(self, prompt: SqlPrompt) -> LLMReply:
+        self.prompts.append(prompt)
+        if self.error:
+            raise self.error
+        return LLMReply(draft=self.draft, model="fake-1", input_tokens=100, output_tokens=20)
+
+
+@pytest.fixture
+def fake_provider() -> FakeProvider:
+    return FakeProvider()

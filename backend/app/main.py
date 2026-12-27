@@ -12,11 +12,16 @@ from app.database.models import DatabaseSchema
 from app.database.schema_cache import SchemaCache
 from app.database.schema_inspector import inspect_schema
 from app.errors import register_error_handlers
+from app.llm.factory import create_provider
+from app.llm.provider import LLMProvider
+from app.llm.sql_generator import SqlGenerator
 from app.version import __version__
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the application. Tests pass their own settings."""
+def create_app(
+    settings: Settings | None = None, llm_provider: LLMProvider | None = None
+) -> FastAPI:
+    """Build the application. Tests pass their own settings and a fake LLM provider."""
     settings = settings or get_settings()
     database = Database(settings)
 
@@ -38,7 +43,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.database = database
-    app.state.schema_cache = SchemaCache(load_schema, settings.schema_cache_ttl_seconds)
+    schema_cache = SchemaCache(load_schema, settings.schema_cache_ttl_seconds)
+    app.state.schema_cache = schema_cache
+    app.state.sql_generator = SqlGenerator(
+        load_schema=schema_cache.get,
+        provider=llm_provider or create_provider(settings),
+        max_tables=settings.schema_context_max_tables,
+    )
 
     register_error_handlers(app)
     app.include_router(api_router)

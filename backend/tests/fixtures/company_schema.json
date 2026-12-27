@@ -1,0 +1,448 @@
+{
+ "database": "company_db",
+ "tables": [
+  {
+   "schema_name": "public",
+   "name": "categories",
+   "columns": [
+    {
+     "name": "category_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "category_name",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    }
+   ],
+   "primary_key": [
+    "category_id"
+   ],
+   "foreign_keys": [],
+   "unique_constraints": [
+    [
+     "category_name"
+    ]
+   ]
+  },
+  {
+   "schema_name": "public",
+   "name": "customers",
+   "columns": [
+    {
+     "name": "customer_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "customer_name",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "email",
+     "data_type": "VARCHAR(255)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "city",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "country",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "signup_date",
+     "data_type": "DATE",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    }
+   ],
+   "primary_key": [
+    "customer_id"
+   ],
+   "foreign_keys": [],
+   "unique_constraints": [
+    [
+     "email"
+    ]
+   ]
+  },
+  {
+   "schema_name": "public",
+   "name": "departments",
+   "columns": [
+    {
+     "name": "department_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "department_name",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "location",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    }
+   ],
+   "primary_key": [
+    "department_id"
+   ],
+   "foreign_keys": [],
+   "unique_constraints": [
+    [
+     "department_name"
+    ]
+   ]
+  },
+  {
+   "schema_name": "public",
+   "name": "employees",
+   "columns": [
+    {
+     "name": "employee_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "employee_name",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "email",
+     "data_type": "VARCHAR(255)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "job_title",
+     "data_type": "VARCHAR(100)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "department_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "manager_id",
+     "data_type": "INTEGER",
+     "nullable": true,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": "Direct manager; empty for department heads"
+    },
+    {
+     "name": "salary",
+     "data_type": "NUMERIC(10, 2)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "hire_date",
+     "data_type": "DATE",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    }
+   ],
+   "primary_key": [
+    "employee_id"
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "department_id"
+     ],
+     "referred_schema": "public",
+     "referred_table": "departments",
+     "referred_columns": [
+      "department_id"
+     ]
+    },
+    {
+     "columns": [
+      "manager_id"
+     ],
+     "referred_schema": "public",
+     "referred_table": "employees",
+     "referred_columns": [
+      "employee_id"
+     ]
+    }
+   ],
+   "unique_constraints": [
+    [
+     "email"
+    ]
+   ]
+  },
+  {
+   "schema_name": "public",
+   "name": "order_items",
+   "columns": [
+    {
+     "name": "order_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "product_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "quantity",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "unit_price",
+     "data_type": "NUMERIC(10, 2)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": "Price in USD at the time of sale; may differ from products.price"
+    }
+   ],
+   "primary_key": [
+    "order_id",
+    "product_id"
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "order_id"
+     ],
+     "referred_schema": "public",
+     "referred_table": "orders",
+     "referred_columns": [
+      "order_id"
+     ]
+    },
+    {
+     "columns": [
+      "product_id"
+     ],
+     "referred_schema": "public",
+     "referred_table": "products",
+     "referred_columns": [
+      "product_id"
+     ]
+    }
+   ],
+   "unique_constraints": []
+  },
+  {
+   "schema_name": "public",
+   "name": "orders",
+   "columns": [
+    {
+     "name": "order_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "customer_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "employee_id",
+     "data_type": "INTEGER",
+     "nullable": true,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": "Sales representative; empty for online orders"
+    },
+    {
+     "name": "order_date",
+     "data_type": "DATE",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "status",
+     "data_type": "order_status",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": [
+      "pending",
+      "shipped",
+      "delivered",
+      "cancelled"
+     ],
+     "comment": null
+    }
+   ],
+   "primary_key": [
+    "order_id"
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "customer_id"
+     ],
+     "referred_schema": "public",
+     "referred_table": "customers",
+     "referred_columns": [
+      "customer_id"
+     ]
+    },
+    {
+     "columns": [
+      "employee_id"
+     ],
+     "referred_schema": "public",
+     "referred_table": "employees",
+     "referred_columns": [
+      "employee_id"
+     ]
+    }
+   ],
+   "unique_constraints": []
+  },
+  {
+   "schema_name": "public",
+   "name": "products",
+   "columns": [
+    {
+     "name": "product_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": true,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "product_name",
+     "data_type": "VARCHAR(150)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "category_id",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    },
+    {
+     "name": "price",
+     "data_type": "NUMERIC(10, 2)",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": "Current list price in USD"
+    },
+    {
+     "name": "stock_quantity",
+     "data_type": "INTEGER",
+     "nullable": false,
+     "is_primary_key": false,
+     "enum_values": null,
+     "comment": null
+    }
+   ],
+   "primary_key": [
+    "product_id"
+   ],
+   "foreign_keys": [
+    {
+     "columns": [
+      "category_id"
+     ],
+     "referred_schema": "public",
+     "referred_table": "categories",
+     "referred_columns": [
+      "category_id"
+     ]
+    }
+   ],
+   "unique_constraints": [
+    [
+     "product_name"
+    ]
+   ]
+  }
+ ],
+ "inspected_at": "2026-12-27T15:57:06.215462Z",
+ "inspection_ms": 62.5
+}
