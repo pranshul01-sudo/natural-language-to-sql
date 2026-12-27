@@ -1,12 +1,14 @@
-"""The generate endpoint: input checks, error codes, and a run against PostgreSQL."""
+"""The query endpoints: input checks, error codes, and a run against PostgreSQL."""
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.database.connection import Database
+from app.database.schema_cache import SchemaCache
 from app.errors import LLMConfigurationError, LLMRefusedError, LLMResponseError
 from app.llm.factory import create_provider
+from app.llm.provider import SqlDraft
 from app.llm.sql_generator import SqlGenerator
 from app.main import create_app
 from tests.conftest import FakeProvider
@@ -20,6 +22,7 @@ def make_client(offline_settings, company_schema):
 
     def build(provider) -> TestClient:
         app = create_app(offline_settings, llm_provider=provider)
+        app.state.schema_cache = SchemaCache(lambda: company_schema, ttl_seconds=300)
         app.state.sql_generator = SqlGenerator(lambda: company_schema, provider, max_tables=10)
         return TestClient(app)
 
@@ -37,6 +40,44 @@ def test_generate_returns_the_draft(make_client, fake_provider):
     assert body["tables"] == [
         {"schema_name": "public", "name": "products", "reason": "matched"}
     ]
+    assert body["validation"]["is_valid"]
+
+
+def test_unsafe_sql_from_the_llm_is_flagged(make_client):
+    draft = SqlDraft(outcome="sql", sql="DROP TABLE products", message=None)
+
+    body = make_client(FakeProvider(draft)).post(URL, json={"question": "Drop products"}).json()
+
+    assert body["validation"]["is_valid"] is False
+    assert body["validation"]["safe_sql"] is None
+    assert body["validation"]["issues"][0]["code"] == "not_read_only"
+
+
+def test_nothing_is_validated_when_there_is_no_sql(make_client):
+    draft = SqlDraft(outcome="unsupported", sql=None, message="No such data.")
+
+    body = make_client(FakeProvider(draft)).post(URL, json={"question": "Any products?"}).json()
+
+    assert body["validation"] is None
+
+
+def test_validate_endpoint(make_client, fake_provider):
+    client = make_client(fake_provider)
+
+    good = client.post("/api/query/validate", json={"sql": "SELECT price FROM products"})
+    bad = client.post("/api/query/validate", json={"sql": "DELETE FROM products"})
+
+    assert (good.status_code, good.json()["is_valid"]) == (200, True)
+    # A rejection is a successful check, so it is not an HTTP error.
+    assert (bad.status_code, bad.json()["is_valid"]) == (200, False)
+    assert fake_provider.prompts == []
+
+
+@pytest.mark.parametrize("body", [{}, {"sql": ""}, {"sql": "x" * 10_001}, {"sql": None}])
+def test_validate_rejects_bad_requests(make_client, fake_provider, body):
+    response = make_client(fake_provider).post("/api/query/validate", json=body)
+
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize(
@@ -92,7 +133,9 @@ def test_generated_sql_is_valid_postgresql(online_client, online_settings):
     assert body["provider"] == "mock"
     assert {t["name"] for t in body["tables"]} == {"orders", "customers"}
 
+    assert body["validation"]["is_valid"]
+
     database = Database(online_settings)
     with database.connect() as connection:
-        connection.execute(text(body["sql"]))
+        connection.execute(text(body["validation"]["safe_sql"]))
     database.close()

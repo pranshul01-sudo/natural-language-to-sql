@@ -8,6 +8,7 @@ from app.config import Settings
 from app.database.connection import Database
 from app.database.schema_cache import SchemaCache
 from app.llm.sql_generator import SqlGenerator
+from app.services.sql_validator import SqlValidator
 
 
 def _settings(request: Request) -> Settings:
@@ -26,7 +27,12 @@ def _sql_generator(request: Request) -> SqlGenerator:
     return request.app.state.sql_generator
 
 
+def _sql_validator(request: Request) -> SqlValidator:
+    return request.app.state.sql_validator
+
+
 SettingsDep = Annotated[Settings, Depends(_settings)]
 DatabaseDep = Annotated[Database, Depends(_database)]
 SchemaCacheDep = Annotated[SchemaCache, Depends(_schema_cache)]
 SqlGeneratorDep = Annotated[SqlGenerator, Depends(_sql_generator)]
+SqlValidatorDep = Annotated[SqlValidator, Depends(_sql_validator)]

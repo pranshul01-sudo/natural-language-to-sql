@@ -19,7 +19,7 @@ class UsedTable(BaseModel):
 
 
 class GeneratedQuery(BaseModel):
-    """The result of generation. The SQL has not been validated and must not be run."""
+    """The result of generation. The SQL is only a draft and must not be run."""
 
     question: str
     outcome: Literal["sql", "clarification", "unsupported"]
