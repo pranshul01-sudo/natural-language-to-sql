@@ -1,0 +1,29 @@
+name: nl2sql
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: nl2sql_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: company_db
+      TARGET_DB_PASSWORD: ${TARGET_DB_PASSWORD:?Set TARGET_DB_PASSWORD in .env}
+      TEST_DB_PASSWORD: ${TEST_DB_PASSWORD:?Set TEST_DB_PASSWORD in .env}
+    ports:
+      # Bound to 127.0.0.1 so other machines on the network cannot connect.
+      - "127.0.0.1:${TARGET_DB_PORT:-5434}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # These scripts run once, when the volume is first created.
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Checked over TCP: the temporary server used during init has TCP disabled,
+      # so the container is not reported healthy until the seed data is loaded.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nl2sql_admin", "-d", "company_db"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
