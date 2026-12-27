@@ -3,17 +3,17 @@
 Ask a PostgreSQL database questions in plain English. The application generates
 SQL with an LLM, validates it independently, and runs it with read-only access.
 
-> **Status: in development, Phase 3 of 9 complete.** The backend reads the database
-> schema, picks the tables a question needs and drafts SQL with an LLM. Validation and
-> execution are not built yet, so drafted SQL is never run. The Anthropic provider is
-> tested against simulated API replies, not yet against the live API.
+> **Status: in development, Phase 4 of 9 complete.** The backend reads the database
+> schema, picks the tables a question needs, drafts SQL with an LLM and validates it.
+> Execution is not built yet, so SQL is never run. The Anthropic provider is tested
+> against simulated API replies, not yet against the live API.
 
 ## Progress
 
 - [x] Phase 1: project setup and health check
 - [x] Phase 2: PostgreSQL connection and schema inspector
 - [x] Phase 3: LLM integration and SQL generation
-- [ ] Phase 4: SQL validation and safety
+- [x] Phase 4: SQL validation and safety
 - [ ] Phase 5: query execution and explanation
 - [ ] Phase 6: query history and correction
 - [ ] Phase 7: frontend dashboard
@@ -22,8 +22,8 @@ SQL with an LLM, validates it independently, and runs it with read-only access.
 
 ## Technology
 
-In use now: Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Anthropic SDK, Docker
-Compose, Pytest, React, Vite and Tailwind CSS. Planned: SQLGlot, Pandas and Recharts.
+In use now: Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Anthropic SDK, SQLGlot,
+Docker Compose, Pytest, React, Vite and Tailwind CSS. Planned: Pandas and Recharts.
 
 ## Setup (Windows PowerShell)
 
@@ -88,6 +88,12 @@ npm.cmd --prefix frontend run lint
 
 The integration tests need the PostgreSQL container and use only `company_test_db`.
 To run the unit tests without Docker, add `-m "not integration"`.
+
+To attack the SQL validator with random queries, with PostgreSQL's planner as the judge:
+
+```powershell
+Push-Location backend; .venv\Scripts\python.exe -m tests.fuzz_validator --seconds 30; Pop-Location
+```
 
 ## Documentation
 

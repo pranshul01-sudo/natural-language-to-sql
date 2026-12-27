@@ -1,7 +1,53 @@
 # Security
 
-This page covers what exists so far. SQL validation, query limits and execution
-controls are added in Phases 4 and 5. The system is not claimed to be fully secure.
+This page covers what exists so far. Execution controls are added in Phase 5. The system
+is not claimed to be fully secure.
+
+## Threat model
+
+Protected: the database's contents and structure, tables the application hides, the
+server's files and settings, and the server's availability.
+
+Assumed hostile: the question, names and comments in the schema, and all SQL, whether an
+LLM or a person wrote it.
+
+Trusted: the `.env` file, the PostgreSQL administrator and the computer itself.
+
+## How SQL is checked
+
+| Step | Stops |
+|---|---|
+| 1. Parse, and require exactly one SELECT | `DROP`, `COPY`, `SET`, hidden second statements |
+| 2. Every node, function and type must be allowed | Writes inside a CTE, row locks, `pg_sleep`, `pg_read_file`, `regclass` |
+| 3. Every table must be in the inspected schema | System catalogs, hidden tables, other databases |
+| 4. Unknown columns are reported | Invented columns, before PostgreSQL sees them |
+| 5. An outer `LIMIT` of at most 500 is enforced | Huge results |
+| 6. New SQL is written from the tree and checked again | Tricks with comments and formatting |
+
+PostgreSQL adds its own layer: a role without write privileges, read-only sessions and
+[resource limits](database.md#resource-limits). These hold even if the validator is wrong.
+
+## How the validator was tested
+
+- **Fixed attacks.** Over 80 hostile or unusable statements, and 7 kinds of forbidden item
+  placed in each of 27 positions in a query.
+- **Random attacks judged by PostgreSQL.** `backend/tests/fuzz_validator.py` builds random
+  queries. For each accepted one, PostgreSQL's planner lists the tables it would read, and
+  any the validator did not report is a bypass.
+- **False alarms.** 30 ordinary queries written once the rules were settled: 28 were accepted
+  on the first run. The two rejections (`FETCH FIRST` and `REGEXP_REPLACE`) were then
+  allowed.
+
+### Two holes found this way, now fixed
+
+1. **A look-alike letter exposed a system view.** Python lowercases the Kelvin sign
+   (U+212A) to a plain `k`, but PostgreSQL does not. A CTE named `pg_locks` with that
+   letter made the real `pg_locks` look like the CTE. The role is allowed to read that
+   view, so PostgreSQL's permissions did not stop it.
+2. **A 293-character query kept the server busy for 12 seconds.** Each alias doubled the
+   one before it while columns were checked. The size of the expanded query is now capped.
+
+No bypass has been found since. That is evidence, not proof.
 
 ## What is sent to the LLM provider
 
@@ -34,9 +80,9 @@ the schema. The defences so far:
    rejected before their text is used.
 
 These make attacks harder, not impossible. **A language model can still be talked into
-writing harmful SQL**, so generated SQL is always treated as untrusted. In Phase 3
-nothing executes it. From Phase 4 an independent validator checks it, and the database
-role has no write permission in any case.
+writing harmful SQL**, so generated SQL is always treated as untrusted. The validator
+checks it without asking the LLM, and the database role has no write permission in any
+case. Nothing executes SQL until Phase 5.
 
 ## Credentials
 
@@ -48,6 +94,13 @@ role has no write permission in any case.
 
 ## Known limits
 
+- **Row limits do not limit bytes.** One row can hold a very large text value, for example
+  from `STRING_AGG`. Phase 5 must cap the size of a result before SQL is executed.
+- **Allowed queries can still be slow.** Each may use up to 10 seconds of database time, and
+  a few at once can fill the connection pool.
+- **SQLGlot and PostgreSQL are different parsers** and may disagree in ways not yet found.
+- **Every visible column can be read.** The application does not know that a column is
+  sensitive. Remove the role's access to its table, or expose a separate schema.
 - There is no login or rate limiting. Anyone who can reach the API can spend the API
   key's credit. Keep the server on `127.0.0.1`, and set a spending limit in the
   provider's console.

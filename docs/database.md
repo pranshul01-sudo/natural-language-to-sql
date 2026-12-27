@@ -24,6 +24,23 @@ The application's own database, for query history, is added in Phase 6.
 no write privileges. The first can be switched off by a session, so the second is the
 one that matters. The integration tests check both.
 
+## Resource limits
+
+| Limit | Value | Set by |
+|---|---|---|
+| Query time | 10 s (`QUERY_TIMEOUT_SECONDS`) | The application, for each connection |
+| Query time, backstop | 30 s | The role |
+| Waiting for a lock | 2 s | Both |
+| Idle inside a transaction | 60 s | The role |
+| Temporary disk space per process | 256 MB | The role; only an administrator can change it |
+
+The role's limits are in `database/init/04_limits.sql`. If your container was created
+before Phase 4, apply them without losing data:
+
+```powershell
+docker compose exec postgres psql -U nl2sql_admin -d company_db -f /docker-entrypoint-initdb.d/04_limits.sql
+```
+
 ## Sample schema
 
 ```mermaid

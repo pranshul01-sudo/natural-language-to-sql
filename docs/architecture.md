@@ -1,8 +1,8 @@
 # Architecture
 
-> **Status:** Phases 1 to 3 are built: the React and FastAPI apps, the PostgreSQL
-> connection, the schema inspector and SQL generation. Everything marked with a later
-> phase below is the design, not working code.
+> **Status:** Phases 1 to 4 are built: the React and FastAPI apps, the PostgreSQL
+> connection, the schema inspector, SQL generation and SQL validation. Everything marked
+> with a later phase below is the design, not working code.
 
 ## Core idea
 
@@ -52,6 +52,27 @@ No single layer is assumed to be perfect:
 1. The validator rejects anything that is not one read-only statement.
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
+
+## Phase 4 decisions
+
+**Allowlists, not blocklists.** Every node in the syntax tree, every function and every
+cast type must be on a list in `sql_rules.py`. Something nobody thought of is rejected by
+default. The trade-off is that harmless but unlisted SQL is rejected too.
+
+**The checked tree is what runs.** The validator writes new SQL from the tree instead of
+passing on the LLM's text. Comments and odd formatting are gone, table names carry their
+schema, and unusual names are quoted. The new text is then checked again.
+
+**CTE names follow PostgreSQL's scoping rules.** Collecting all CTE names in one list would
+let a CTE in a subquery make a hidden table outside it look harmless.
+
+**Rejected SQL returns HTTP 200.** The request to check it succeeded. This lets the
+interface show the reasons like any other result.
+
+**SQLGlot instead of PostgreSQL's own parser.** `pglast` wraps the real parser, so the two
+could never disagree about a query. SQLGlot is pure Python, installs easily, supports other
+databases later and can rewrite queries. The cost is that the two can disagree, which is
+why the fuzzer described in [security.md](security.md) exists.
 
 ## Phase 3 decisions
 
@@ -163,7 +184,9 @@ backend/
     services/
       schema_retrieval.py chooses the relevant tables
       vocabulary.py       stopwords, synonyms and word splitting
-      (validator and executor come in Phases 4 and 5)
+      sql_validator.py    decides whether SQL may run, and rewrites it
+      sql_rules.py        the allowed syntax, functions and types
+      (executor comes in Phase 5)
     repositories/         query history                     (Phase 6)
   tests/
 frontend/
