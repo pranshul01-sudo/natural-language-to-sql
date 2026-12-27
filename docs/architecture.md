@@ -1,8 +1,8 @@
 # Architecture
 
-> **Status:** Phases 1 to 5 are built: the React and FastAPI apps, the PostgreSQL
-> connection, the schema inspector, and SQL generation, validation, execution and
-> explanation. Everything marked with a later phase below is the design, not working code.
+> **Status:** Phases 1 to 6 are built, which is the whole backend: the schema inspector,
+> SQL generation, validation, correction, execution, explanation and history. The React app
+> shows only the connection status so far.
 
 ## Core idea
 
@@ -18,6 +18,7 @@ flowchart LR
     PB --> LLM[LLM provider]
     LLM -->|untrusted SQL| VAL[SQLGlot validator]
     VAL -->|rejected| API
+    VAL -->|fixable mistake, at most twice| PB
     VAL -->|approved| EX[Query executor]
     EX -->|read-only role| TDB[(Target PostgreSQL)]
     SI -->|metadata only| TDB
@@ -52,6 +53,36 @@ No single layer is assumed to be perfect:
 1. The validator rejects anything that is not one read-only statement.
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
+
+## Phase 6 decisions
+
+**One service joins the steps.** `query_service.py` knows the order: draft, check, correct,
+run, save. The endpoints only translate HTTP, and no step knows about the others.
+
+**The LLM gets a second try only for fixable mistakes.** An unknown column is a slip. A
+`DELETE` is not, so it ends the attempt. The loop also ends when the LLM repeats itself,
+because another try would cost money and change nothing.
+
+**PostgreSQL plans the query before anyone sees it.** The validator checks names but not
+types. `EXPLAIN` finds the remaining mistakes without running the query, early enough for
+the LLM to fix them.
+
+**SQL is corrected only while answering a question, never while running it.** What runs is
+what the user approved. The alternative, repairing failed queries on the fly, could return
+the answer to a different question.
+
+**The history has its own database and role.** The role that runs generated SQL cannot open
+the history, and the history's role cannot open the target database.
+
+**Saving is optional, reading is not.** A query succeeds even if its history cannot be saved.
+The trade-off is that entries can be missing after an outage.
+
+**Runs are not overwritten.** The first run completes the question's entry and later runs add
+entries. One `UPDATE` both checks and claims the entry, so two simultaneous runs cannot both
+take it.
+
+**No migration tool yet.** There is one table, created on first use. Alembic becomes worth
+its setup once that table has to change.
 
 ## Phase 5 decisions
 
@@ -196,7 +227,7 @@ backend/
       schema_inspector.py reads tables, columns and keys
       schema_cache.py     keeps the schema in memory
       models.py           structure of the schema metadata
-    api/query_routes.py   generate endpoint
+    api/query_routes.py   generate, validate, execute and history endpoints
     llm/
       provider.py         the interface every provider follows
       factory.py          picks the provider from settings
@@ -205,13 +236,15 @@ backend/
       prompt_builder.py   instructions, schema and question
       sql_generator.py    runs the steps and times them
     services/
+      query_service.py    joins the steps and corrects wrong SQL
       schema_retrieval.py chooses the relevant tables
       vocabulary.py       stopwords, synonyms and word splitting
       sql_validator.py    decides whether SQL may run, and rewrites it
       sql_rules.py        the allowed syntax, functions and types
       query_executor.py   runs validated SQL and converts the result
       query_explainer.py  describes SQL in plain English
-    repositories/         query history                     (Phase 6)
+    repositories/
+      query_history.py    saves and reads earlier queries
   tests/
 frontend/
   src/

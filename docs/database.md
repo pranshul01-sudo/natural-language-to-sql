@@ -3,14 +3,13 @@
 ## What runs where
 
 Docker Compose starts one PostgreSQL 17 container on `127.0.0.1:5434`. It is only
-reachable from this computer. It holds two databases:
+reachable from this computer. It holds three databases:
 
 | Database | Purpose |
 |---|---|
 | `company_db` | Sample data that users ask questions about (the *target* database) |
 | `company_test_db` | Scratch space for integration tests, which create and drop tables |
-
-The application's own database, for query history, is added in Phase 6.
+| `nl2sql_app` | The application's own data: the query history (the *application* database) |
 
 ## Roles
 
@@ -18,7 +17,8 @@ The application's own database, for query history, is added in Phase 6.
 |---|---|---|
 | `nl2sql_admin` | Docker, once, during setup | Everything. The app never uses it. |
 | `nl2sql_reader` | The application | `SELECT` on `company_db`; no writes, no new tables. Tests also use it in `company_test_db`. |
-| `nl2sql_test` | Integration tests | Owns `company_test_db`; cannot open `company_db` |
+| `nl2sql_app` | The application, for history only | Owns `nl2sql_app`; cannot open `company_db` |
+| `nl2sql_test` | Integration tests | Owns `company_test_db`; cannot open the other two |
 
 `nl2sql_reader` is protected twice. Its sessions start in read-only mode, and it has
 no write privileges. The first can be switched off by a session, so the second is the
@@ -41,6 +41,33 @@ before Phase 4, apply them without losing data:
 
 ```powershell
 docker compose exec postgres psql -U nl2sql_admin -d company_db -f /docker-entrypoint-initdb.d/04_limits.sql
+```
+
+## Query history
+
+The application creates the table `query_history` in `nl2sql_app` when it is first needed.
+
+| Column | Content |
+|---|---|
+| `id` | Number of the entry; newer entries have higher numbers |
+| `question` | The question, or null if SQL was run without one |
+| `generated_sql` | What the LLM wrote |
+| `submitted_sql` | What was sent to be run, which differs if the user edited it |
+| `status` | `not_run`, `succeeded`, `failed`, `rejected` or `unanswered` |
+| `error_code` | Why it failed, as one of the [API's codes](api.md#errors) |
+| `execution_ms`, `row_count` | Filled in after a successful run |
+| `created_at` | When the entry was made |
+
+Result rows are never stored. Entries are kept until you delete them.
+
+If your container was created before Phase 6, add `APP_DB_PASSWORD` to `.env` and create the
+database. No data is lost:
+
+```powershell
+docker compose up -d --wait
+```
+```powershell
+docker compose exec postgres psql -U nl2sql_admin -d company_db -f /docker-entrypoint-initdb.d/05_app_database.sql
 ```
 
 ## Sample schema
@@ -91,7 +118,8 @@ All people and email addresses are fictional.
 Dates are relative to the day the volume was created, so "last 30 days" questions
 return less as the data ages. The scripts in `database/init` run only when the volume
 is empty. To apply changes to them, change passwords, or refresh the dates, recreate
-the volume. **This permanently deletes everything in this project's databases:**
+the volume. **This permanently deletes everything in this project's databases, including
+the query history:**
 
 ```powershell
 docker compose down --volumes

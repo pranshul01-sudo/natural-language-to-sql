@@ -3,10 +3,11 @@
 Ask a PostgreSQL database questions in plain English. The application generates
 SQL with an LLM, validates it independently, and runs it with read-only access.
 
-> **Status: in development, Phase 5 of 9 complete.** The backend reads the database
-> schema, picks the tables a question needs, drafts SQL with an LLM, validates it, runs it
-> and explains it. There is no interface for this yet, only the API. The Anthropic provider
-> is tested against simulated API replies, not yet against the live API.
+> **Status: in development, Phase 6 of 9 complete.** The backend reads the database
+> schema, picks the tables a question needs, drafts SQL with an LLM, validates it, runs it,
+> explains it and keeps a history. Wrong SQL is sent back to the LLM a limited number of
+> times. There is no interface for this yet, only the API. The Anthropic provider is tested
+> against simulated API replies, not yet against the live API.
 
 ## Progress
 
@@ -15,7 +16,7 @@ SQL with an LLM, validates it independently, and runs it with read-only access.
 - [x] Phase 3: LLM integration and SQL generation
 - [x] Phase 4: SQL validation and safety
 - [x] Phase 5: query execution and explanation
-- [ ] Phase 6: query history and correction
+- [x] Phase 6: query history and correction
 - [ ] Phase 7: frontend dashboard
 - [ ] Phase 8: testing, evaluation and security review
 - [ ] Phase 9: Docker and release
@@ -70,6 +71,12 @@ To run a query through the API:
 Invoke-RestMethod http://127.0.0.1:8000/api/query/execute -Method Post -ContentType application/json -Body '{"sql":"SELECT status, COUNT(*) AS orders FROM orders GROUP BY status"}' | ConvertTo-Json -Depth 5
 ```
 
+To see earlier queries, newest first:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/query/history | ConvertTo-Json -Depth 5
+```
+
 ## Choose an LLM provider
 
 The default is `LLM_PROVIDER=mock`. It is free and offline, but it only previews a table
@@ -82,8 +89,9 @@ LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=your key
 ```
 
-API usage is billed by Anthropic, separately from a Claude subscription. `ANTHROPIC_MODEL`
-selects the model. See [what is sent to the provider](docs/security.md).
+API usage is billed by Anthropic, separately from a Claude subscription. One question can
+cost up to three calls, because wrong SQL is sent back twice at most. Set
+`MAX_SQL_CORRECTIONS=0` to turn that off. `ANTHROPIC_MODEL` selects the model. See [what is sent to the provider](docs/security.md).
 
 ## Test
 

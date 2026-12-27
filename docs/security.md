@@ -33,6 +33,7 @@ PostgreSQL adds its own layer: a role without write privileges, read-only sessio
 - Error messages about data are replaced, because PostgreSQL can quote stored values in
   them. Only the error's code is logged.
 - Results are returned to the caller and not stored or logged.
+- SQL from the history is validated again before it runs, like any other SQL.
 
 ## Does rewriting change the answer?
 
@@ -74,6 +75,7 @@ With `LLM_PROVIDER=anthropic`, each question sends:
 - the question exactly as typed
 - names, types, keys, comments and enum values of the selected tables
 - fixed instructions
+- when SQL is corrected: the LLM's own earlier SQL, and why it was refused
 
 Never sent: rows from the database, passwords, connection details, or tables the
 application's database role cannot read.
@@ -91,9 +93,9 @@ With `LLM_PROVIDER=mock`, nothing leaves the computer.
 An attacker may put instructions in a question, or in a column comment if they can edit
 the schema. The defences so far:
 
-1. Untrusted text is encoded as JSON strings, so it cannot close the tag around it and
-   pose as instructions or as extra schema.
-2. The instructions say that text inside the schema and question is data.
+1. Untrusted text, including refused SQL, is encoded as JSON strings. It cannot close the
+   tag around it and pose as instructions or as extra schema.
+2. The instructions say that text inside the schema, question and failed attempts is data.
 3. The reply must fit a fixed structure. Refused, cut-off or malformed replies are
    rejected before their text is used.
 
@@ -101,6 +103,13 @@ These make attacks harder, not impossible. **A language model can still be talke
 writing harmful SQL**, so generated SQL is always treated as untrusted. The validator
 checks it without asking the LLM, and the database role has no write permission in any
 case.
+
+## Query history
+
+- It is stored in a separate database, which the role that runs generated SQL cannot open.
+- Questions and SQL are stored as typed, so they can contain personal data. Rows are not.
+- There are no user accounts, so everyone who can reach the API sees the whole history.
+- Entries are never deleted automatically.
 
 ## Credentials
 
@@ -121,5 +130,5 @@ case.
 - There is no login or rate limiting. Anyone who can reach the API can spend the API
   key's credit. Keep the server on `127.0.0.1`, and set a spending limit in the
   provider's console.
-- Questions are limited to 500 characters, which bounds the cost of one request but not
-  the number of requests.
+- Questions are limited to 500 characters and corrections to 2 (3 at most). This bounds the
+  cost of one request but not the number of requests.
