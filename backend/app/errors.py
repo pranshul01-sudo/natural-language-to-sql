@@ -30,6 +30,12 @@ class DatabaseUnavailableError(AppError):
     )
 
 
+class DatabaseBusyError(AppError):
+    status_code = 503
+    code = "database_busy"
+    message = "The database is busy with other queries. Try again in a few seconds."
+
+
 class LLMConfigurationError(AppError):
     status_code = 503
     code = "llm_not_configured"
@@ -61,6 +67,38 @@ class LLMResponseError(AppError):
     status_code = 502
     code = "llm_invalid_response"
     message = "The LLM returned a reply that could not be used. Try again."
+
+
+class QueryRejectedError(AppError):
+    status_code = 422
+    code = "query_rejected"
+
+    def __init__(self, reasons: str) -> None:
+        super().__init__(f"The query was not run because it failed validation. {reasons}")
+
+
+class QueryFailedError(AppError):
+    status_code = 422
+    code = "query_failed"
+    message = "PostgreSQL could not run the query."
+
+
+class QueryTimeoutError(AppError):
+    status_code = 504
+    code = "query_timeout"
+    message = "The query took too long and was stopped. Try narrowing the question."
+
+
+class QueryTooExpensiveError(AppError):
+    status_code = 422
+    code = "query_too_expensive"
+    message = "The query needs too much memory or disk space. Try narrowing the question."
+
+
+class ResultTooLargeError(AppError):
+    status_code = 422
+    code = "result_too_large"
+    message = "The result is too large to return. Ask for fewer rows or columns."
 
 
 def _error_response(status_code: int, code: str, message: str) -> JSONResponse:

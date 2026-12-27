@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, StringConstraints
 
 from app.llm.sql_generator import GeneratedQuery
+from app.services.query_executor import QueryResult
 from app.services.sql_validator import MAX_SQL_LENGTH, ValidationResult
 
 
@@ -30,7 +31,20 @@ class GenerateRequest(BaseModel):
 class GenerateResponse(GeneratedQuery):
     # Null when there is no SQL to check.
     validation: ValidationResult | None = None
+    # What the SQL does, one sentence per step. Empty when there is no valid SQL.
+    explanation: list[str] = []
 
 
-class ValidateRequest(BaseModel):
+class SqlRequest(BaseModel):
     sql: Annotated[str, StringConstraints(min_length=1, max_length=MAX_SQL_LENGTH)]
+
+
+class ValidateResponse(ValidationResult):
+    explanation: list[str] = []
+
+
+class ExecuteResponse(QueryResult):
+    # The SQL that ran, which can differ from the SQL in the request.
+    sql: str
+    explanation: list[str]
+    validation_ms: float

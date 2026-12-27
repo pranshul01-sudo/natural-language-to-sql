@@ -2,15 +2,20 @@
 
 import logging
 
-from sqlalchemy import URL, Connection, create_engine, text
+from psycopg.types.string import TextLoader
+from sqlalchemy import URL, Connection, create_engine, event, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.config import Settings
 from app.database.models import DatabaseStatus
-from app.errors import DatabaseUnavailableError
+from app.errors import DatabaseBusyError, DatabaseUnavailableError
 
 logger = logging.getLogger(__name__)
+
+# Types to keep as PostgreSQL writes them. Python's own types would lose information: an
+# interval of "1 year 2 mons" becomes 426 days, and the date "infinity" raises an error.
+_KEEP_AS_TEXT = ("date", "time", "timetz", "timestamp", "timestamptz", "interval", "bytea")
 
 
 def _session_options(settings: Settings) -> str:
@@ -27,6 +32,11 @@ def _session_options(settings: Settings) -> str:
         f" -c statement_timeout={settings.query_timeout_seconds * 1000}"
         " -c lock_timeout=2000"
     )
+
+
+def _keep_types_as_text(driver_connection, _record) -> None:
+    for name in _KEEP_AS_TEXT:
+        driver_connection.adapters.register_loader(name, TextLoader)
 
 
 class Database:
@@ -58,13 +68,18 @@ class Database:
             },
         )
 
+        event.listen(self._engine, "connect", _keep_types_as_text)
+
     def connect(self) -> Connection:
         """Borrow a connection. Use it in a with block so it returns to the pool."""
         try:
             return self._engine.connect()
-        except (OperationalError, PoolTimeoutError) as exc:
+        except PoolTimeoutError as exc:
+            logger.warning("All database connections are in use")
+            raise DatabaseBusyError() from exc
+        except OperationalError as exc:
             # The driver's message names the host and user but never the password.
-            logger.warning("Database connection failed: %s", getattr(exc, "orig", exc))
+            logger.warning("Database connection failed: %s", exc.orig)
             raise DatabaseUnavailableError() from exc
 
     def check(self) -> DatabaseStatus:

@@ -15,6 +15,7 @@ from app.errors import register_error_handlers
 from app.llm.factory import create_provider
 from app.llm.provider import LLMProvider
 from app.llm.sql_generator import SqlGenerator
+from app.services.query_executor import QueryExecutor
 from app.services.sql_validator import SqlValidator
 from app.version import __version__
 
@@ -52,6 +53,7 @@ def create_app(
         max_tables=settings.schema_context_max_tables,
     )
     app.state.sql_validator = SqlValidator(max_rows=settings.max_result_rows)
+    app.state.query_executor = QueryExecutor(database, max_bytes=settings.max_result_bytes)
 
     register_error_handlers(app)
     app.include_router(api_router)

@@ -1,10 +1,22 @@
-"""Endpoints that draft and check SQL. Nothing here executes a query."""
+"""Endpoints that draft, check and run SQL."""
 
 from fastapi import APIRouter
 
-from app.api.dependencies import SchemaCacheDep, SqlGeneratorDep, SqlValidatorDep
-from app.api.schemas import ErrorResponse, GenerateRequest, GenerateResponse, ValidateRequest
-from app.services.sql_validator import ValidationResult
+from app.api.dependencies import (
+    QueryExecutorDep,
+    SchemaCacheDep,
+    SqlGeneratorDep,
+    SqlValidatorDep,
+)
+from app.api.schemas import (
+    ErrorResponse,
+    ExecuteResponse,
+    GenerateRequest,
+    GenerateResponse,
+    SqlRequest,
+    ValidateResponse,
+)
+from app.services.query_explainer import explain
 
 router = APIRouter(prefix="/query", tags=["query"])
 
@@ -30,8 +42,12 @@ def generate_sql(
     `validation.is_valid` is true.
     """
     query = generator.generate(request.question)
-    validation = validator.validate(query.sql, schema_cache.get()) if query.sql else None
-    return GenerateResponse(**query.model_dump(), validation=validation)
+    if not query.sql:
+        return GenerateResponse(**query.model_dump())
+    validation = validator.validate(query.sql, schema_cache.get())
+    return GenerateResponse(
+        **query.model_dump(), validation=validation, explanation=explain(validation)
+    )
 
 
 @router.post(
@@ -42,11 +58,41 @@ def generate_sql(
     },
 )
 def validate_sql(
-    request: ValidateRequest, validator: SqlValidatorDep, schema_cache: SchemaCacheDep
-) -> ValidationResult:
+    request: SqlRequest, validator: SqlValidatorDep, schema_cache: SchemaCacheDep
+) -> ValidateResponse:
     """Check SQL without executing it.
 
     Rejected SQL is a normal answer, so it returns 200 with `is_valid` false and the
     reasons in `issues`. When valid, `safe_sql` is the text that would be executed.
     """
-    return validator.validate(request.sql, schema_cache.get())
+    validation = validator.validate(request.sql, schema_cache.get())
+    return ValidateResponse(**validation.model_dump(), explanation=explain(validation))
+
+
+@router.post(
+    "/execute",
+    responses={
+        422: {"model": ErrorResponse, "description": "The SQL was rejected or failed"},
+        503: {"model": ErrorResponse, "description": "The database is unavailable"},
+        504: {"model": ErrorResponse, "description": "The query took too long"},
+    },
+)
+def execute_sql(
+    request: SqlRequest,
+    validator: SqlValidatorDep,
+    executor: QueryExecutorDep,
+    schema_cache: SchemaCacheDep,
+) -> ExecuteResponse:
+    """Validate SQL, run it and return the rows.
+
+    The SQL is always validated here, even if the caller has validated it before, because
+    nothing in a request proves that it was.
+    """
+    validation = validator.validate(request.sql, schema_cache.get())
+    result = executor.run(validation)
+    return ExecuteResponse(
+        **result.model_dump(),
+        sql=validation.safe_sql,
+        explanation=explain(validation),
+        validation_ms=validation.validation_ms,
+    )

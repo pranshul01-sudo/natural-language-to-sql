@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     # Limits on every generated query.
     query_timeout_seconds: int = Field(default=10, ge=1, le=300)
     max_result_rows: int = Field(default=500, ge=1, le=10_000)
+    max_result_bytes: int = Field(default=5_000_000, ge=1_000, le=100_000_000)
 
     # The mock provider is the default, so nothing costs money until you opt in.
     llm_provider: Literal["mock", "anthropic"] = "mock"
