@@ -1,0 +1,5 @@
+# Only these can enter the image, so secrets and local files cannot slip in.
+*
+!requirements.txt
+!app
+**/__pycache__

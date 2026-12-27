@@ -1,9 +1,10 @@
 """Settings tests. _env_file=None keeps them independent of the local .env."""
 
 import pytest
+import yaml
 from pydantic import ValidationError
 
-from app.config import Settings
+from app.config import PROJECT_ROOT, Settings
 
 
 def test_defaults_without_env_file(monkeypatch):
@@ -51,3 +52,11 @@ def test_password_is_masked_when_printed():
     settings = Settings(_env_file=None, target_db_password="hunter2-secret")
 
     assert "hunter2-secret" not in repr(settings)
+
+
+def test_docker_passes_every_setting_and_nothing_else():
+    """A forgotten setting would be ignored in Docker. An extra one could be a secret."""
+    compose = yaml.safe_load((PROJECT_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    passed = set(compose["services"]["backend"]["environment"])
+
+    assert passed == {name.upper() for name in Settings.model_fields}

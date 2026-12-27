@@ -1,5 +1,13 @@
 name: nl2sql
 
+# The app's containers cannot change their own files or gain rights, only write to /tmp.
+x-locked-down: &locked-down
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -25,6 +33,67 @@ services:
       timeout: 3s
       retries: 30
     restart: unless-stopped
+
+  backend:
+    <<: *locked-down
+    build: ./backend
+    environment:
+      # Listed one by one, so the administrator's and the tests' passwords stay out.
+      APP_ENV: production
+      TARGET_DB_HOST: postgres
+      TARGET_DB_PORT: 5432
+      APP_DB_HOST: postgres
+      APP_DB_PORT: 5432
+      # Without a value here, these come from .env. If .env lacks one, the app's default is used.
+      APP_NAME:
+      ALLOWED_HOSTS:
+      TARGET_DB_NAME:
+      TARGET_DB_USER:
+      TARGET_DB_PASSWORD:
+      TARGET_DB_SCHEMAS:
+      DB_CONNECT_TIMEOUT_SECONDS:
+      SCHEMA_CACHE_TTL_SECONDS:
+      APP_DB_NAME:
+      APP_DB_USER:
+      APP_DB_PASSWORD:
+      QUERY_TIMEOUT_SECONDS:
+      MAX_RESULT_ROWS:
+      MAX_RESULT_BYTES:
+      MAX_SQL_CORRECTIONS:
+      LLM_PROVIDER:
+      LLM_TIMEOUT_SECONDS:
+      ANTHROPIC_API_KEY:
+      ANTHROPIC_MODEL:
+      SCHEMA_CONTEXT_MAX_TABLES:
+    networks: [default, web]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  frontend:
+    <<: *locked-down
+    build: ./frontend
+    ports:
+      # The only way in. The backend's port is not published.
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    # Not on the database's network, because it only talks to the backend.
+    networks: [web]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  web:
 
 volumes:
   postgres_data:

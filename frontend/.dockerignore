@@ -1,0 +1,9 @@
+# Only these can enter the image, so secrets and local files cannot slip in.
+*
+!package.json
+!package-lock.json
+!vite.config.js
+!index.html
+!nginx.conf
+!public
+!src
