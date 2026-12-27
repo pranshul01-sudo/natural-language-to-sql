@@ -10,8 +10,6 @@ from tests.retrieval_cases import HELD_OUT, SPEC, TUNING
 # Real gaps, kept visible. strict=True makes the test fail if one starts working, so this
 # list cannot go stale.
 KNOWN_MISSES = {
-    # "laptop" is stored data, and products is two links away from the matched tables.
-    "Which customers bought a laptop?",
     # "sales" is read as orders. Measuring them in money also needs order_items.
     "What was our best month for sales?",
 }
@@ -73,6 +71,15 @@ def test_unclear_words_add_linked_tables(company_schema):
         "departments": "matched",
         "employees": "linked, unclear word",
     }
+
+
+def test_unclear_words_look_through_a_junction_table(company_schema):
+    # "laptop" is stored in products, which order_items links to orders.
+    chosen = reasons(company_schema, "Which customers bought a laptop?")
+
+    assert chosen["order_items"] == chosen["products"] == "linked, unclear word"
+    # Tables behind an ordinary table are not added.
+    assert "categories" not in chosen and "departments" not in chosen
 
 
 def test_no_match_sends_a_small_schema_but_not_a_large_one(company_schema):

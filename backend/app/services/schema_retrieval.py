@@ -4,8 +4,8 @@ Four steps, all deterministic:
 1. Score each table by how well its names, comments and enum values match the question.
 2. Add a table with a date column if the question is about time and none was chosen.
 3. Add the tables needed to join the chosen ones, by following foreign keys.
-4. If a word matched nothing, add the tables linked to the chosen ones. The word may be
-   stored data ("laptop") or an unknown synonym, so something may be missing.
+4. If a word matched nothing, add the tables linked to the chosen ones, also through a
+   junction table. The word may be stored data ("laptop") or an unknown synonym.
 
 The rules lean towards including too much. An extra table costs a few tokens, but a
 missing one makes the question impossible to answer.
@@ -81,8 +81,11 @@ def select_tables(schema: DatabaseSchema, question: str, max_tables: int) -> lis
 
     _add_join_paths(reasons, neighbours)
     if not matches.every_word_matched:
-        for key in sorted({linked for chosen in reasons for linked in neighbours[chosen]}):
-            if len(reasons) < max_tables:
+        linked = sorted({other for chosen in reasons for other in neighbours[chosen]})
+        # A junction table such as order_items says little without both tables it joins.
+        beyond = sorted({side for key in linked for side in _sides_of_junction(tables[key])})
+        for key in [*linked, *beyond]:
+            if key in tables and len(reasons) < max_tables:
                 reasons.setdefault(key, "linked, unclear word")
     return [SelectedTable(tables[key], reason) for key, reason in reasons.items()]
 
@@ -184,6 +187,17 @@ def _foreign_key_graph(tables: dict[TableKey, TableInfo]) -> dict[TableKey, set[
                 neighbours[key].add(referred)
                 neighbours[referred].add(key)
     return neighbours
+
+
+def _sides_of_junction(table: TableInfo) -> set[TableKey]:
+    """The tables that a junction table joins. Empty for any other kind of table.
+
+    A junction table records a many-to-many link, so its primary key is made of references.
+    """
+    referring = {column for fk in table.foreign_keys for column in fk.columns}
+    if len(table.foreign_keys) < 2 or not set(table.primary_key) <= referring:
+        return set()
+    return {(fk.referred_schema, fk.referred_table) for fk in table.foreign_keys}
 
 
 def _shortest_path(
