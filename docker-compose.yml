@@ -9,6 +9,7 @@ services:
       POSTGRES_DB: company_db
       TARGET_DB_PASSWORD: ${TARGET_DB_PASSWORD:?Set TARGET_DB_PASSWORD in .env}
       TEST_DB_PASSWORD: ${TEST_DB_PASSWORD:?Set TEST_DB_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
     ports:
       # Bound to 127.0.0.1 so other machines on the network cannot connect.
       - "127.0.0.1:${TARGET_DB_PORT:-5434}:5432"
