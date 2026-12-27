@@ -66,7 +66,7 @@ If your container was created before Phase 6, add `APP_DB_PASSWORD` to `.env` an
 database. No data is lost:
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --wait postgres
 ```
 ```powershell
 docker compose exec postgres psql -U nl2sql_admin -d company_db -f /docker-entrypoint-initdb.d/05_app_database.sql
@@ -129,6 +129,8 @@ docker compose down --volumes
 ```powershell
 docker compose up -d --wait
 ```
+
+If you run only the database in Docker, add `postgres` to the last command.
 
 **The container's clock is in UTC.** `CURRENT_DATE` can therefore be a day behind yours. In India,
 "today" in a question means yesterday until 5:30 in the morning.

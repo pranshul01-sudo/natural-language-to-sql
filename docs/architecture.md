@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** Phases 1 to 8 are built: the backend, the React dashboard and the evaluation.
+> **Status:** all nine phases are built.
 > Accuracy with a real LLM is [not measured yet](evaluation.md).
 
 ## Core idea
@@ -52,6 +52,49 @@ No single layer is assumed to be perfect:
 1. The validator rejects anything that is not one read-only statement.
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
+
+## How it runs in Docker
+
+```mermaid
+flowchart LR
+    B[Browser] -->|localhost:3000| W[frontend: nginx]
+    subgraph web["web network"]
+        W -->|"/api"| A[backend: FastAPI]
+    end
+    subgraph data["default network"]
+        A --> P[(postgres: both databases)]
+    end
+    A -->|"only with LLM_PROVIDER=anthropic"| L[LLM provider]
+```
+
+## Phase 9 decisions
+
+**One address for the page and the API.** nginx serves the built dashboard and forwards `/api`, as
+Vite does in development. The browser sees one origin, so CORS rules are still not needed.
+
+**The backend has no port of its own.** Every request passes nginx, which limits its size. nginx also
+passes on the host name that the browser used, or the check against DNS rebinding would see only
+nginx's own name.
+
+**Settings are listed one by one.** Passing the whole `.env` file would be shorter, but it also holds
+the administrator's password. A test compares the list with `config.py`, so a new setting cannot be
+forgotten.
+
+**The frontend is built in two stages.** Node.js is needed only to build. The final image holds nginx
+and the finished files (91 MB). The backend's image has 380 MB, mostly Python and its packages.
+
+**Containers get as few rights as possible.** No root, read-only files, and no route from nginx to the
+database. This costs a few lines and limits what a break-in could do.
+
+**nginx looks up the backend's address again every 5 seconds.** By default it does so only at the
+start, and would keep sending requests to an old address after the backend's container is replaced.
+
+**One backend process.** The schema cache lives in its memory, and 20 users at once were no problem.
+More processes would each need their own cache and connections.
+
+**Base images follow a version tag.** Rebuilding brings security updates. The trade-off is that two
+builds are not exactly identical. Packages are pinned for the frontend by its lock file. For the
+backend, only the direct ones are.
 
 ## Phase 8 decisions
 
@@ -219,7 +262,7 @@ does not understand questions and says so in every reply.
 
 The held-out result is the fairest estimate, but it is small and covers one database. The
 two misses are kept in the test suite as known failures. **This measures table selection
-only. The quality of generated SQL has not been measured yet; that is Phase 8.**
+only. See [evaluation.md](evaluation.md) for the generated SQL.**
 
 ## Phase 2 decisions
 
@@ -246,7 +289,8 @@ into `DatabaseUnavailableError`, and one handler turns that into a safe 503 resp
 **Vite proxy instead of CORS.** The browser only talks to Vite, which forwards
 `/api` to FastAPI. Requests are same-origin, so the backend needs no CORS rules.
 The alternative, CORS middleware, is needed only if the two are served from
-different origins. The trade-off is that production needs a reverse proxy (Phase 9).
+different origins. The trade-off is that the finished build needs a reverse proxy, which nginx
+is since Phase 9.
 
 **Application factory.** `create_app()` builds the FastAPI app, so each test gets
 its own instance and can override settings.
@@ -295,6 +339,7 @@ backend/
       query_explainer.py  describes SQL in plain English
     repositories/
       query_history.py    saves and reads earlier queries
+  Dockerfile              backend image
   tests/
   evaluation/
     questions.py          61 questions with right and wrong SQL
@@ -302,6 +347,8 @@ backend/
     grading.py            decides whether two results say the same
     run.py                asks, grades and reports
 frontend/
+  Dockerfile              builds the dashboard, then packs it with nginx
+  nginx.conf              serves the dashboard and forwards /api
   src/
     App.jsx               page layout
     components/           panels, results table, chart and shared UI pieces
@@ -309,10 +356,10 @@ frontend/
       useWorkspace.js     question, SQL and result, and what a user can do with them
       useHistory.js       earlier queries, page by page
       useConnection.js    database status and schema
-    lib/                  CSV, sorting and chart choice, without React
+    lib/                  CSV, sorting, chart choice and axis labels, without React
     services/api.js       all HTTP calls
     test/setup.js         stand-ins for browser features missing in tests
 database/init/            sample tables, data and roles
-docker-compose.yml        PostgreSQL container
-docs/
+docker-compose.yml        the three containers: frontend, backend and postgres
+docs/                     these pages, and images/ for the README
 ```

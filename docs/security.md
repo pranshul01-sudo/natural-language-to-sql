@@ -1,6 +1,7 @@
 # Security
 
-This page covers what exists so far. The system is not claimed to be fully secure.
+The system is not claimed to be fully secure. This page shows what it defends against, how that was
+tested, and what remains open.
 
 ## Threat model
 
@@ -148,8 +149,23 @@ often a real LLM can be tricked is [not measured yet](evaluation.md).
 
 - It has no secrets. The connection and the API key are configured on the server only.
 - Results, SQL and names from the database are shown as text, never as HTML.
+- With Docker, a Content Security Policy also tells the browser to run only the dashboard's own
+  scripts. If hostile text did reach the page as HTML, its script would not run.
 - In the CSV, text that a spreadsheet would run as a formula, such as `=1+1`, gets a leading
   apostrophe. Remove it if another program reads the file and needs the exact text.
+
+## Containers
+
+| Measure | Effect |
+|---|---|
+| Only the web server has a port for the dashboard, and only on `127.0.0.1` | Other computers cannot reach the application |
+| The web server is on a network without the database | Taking it over does not open a connection to PostgreSQL |
+| The backend gets only its own settings | The administrator's password is not in its container |
+| No root, no Linux capabilities, read-only files | A break-in could change neither code nor packages |
+| Only listed files can enter an image | `.env` cannot be copied in by accident |
+
+PostgreSQL's port is open on `127.0.0.1` as well, for development and tests. The backend can reach the
+internet, because the LLM provider is there.
 
 ## Credentials
 
@@ -175,5 +191,7 @@ often a real LLM can be tricked is [not measured yet](evaluation.md).
 - **A question can take up to 6 minutes** in the worst case, if the LLM provider is very slow and
   the SQL needs correcting twice: three drafts, each tried at most twice with a limit of 60 seconds
   (`LLM_TIMEOUT_SECONDS`).
-- The size of a request's body is not limited. A 150 MB request was handled, but many at once
-  could use up the memory. Phase 9 puts a server with a limit in front.
+- With Docker, a request's body may have at most 256 kB. A backend started directly has no such
+  limit: a 150 MB request was handled, but many at once could use up the memory.
+- **It is built for one computer, not for the internet.** That would need HTTPS, a login, rate
+  limits and a protected place for the secrets.
