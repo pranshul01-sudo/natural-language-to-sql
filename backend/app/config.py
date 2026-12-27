@@ -41,6 +41,16 @@ class Settings(BaseSettings):
     max_result_rows: int = Field(default=500, ge=1, le=10_000)
     max_result_bytes: int = Field(default=5_000_000, ge=1_000, le=100_000_000)
 
+    # Application database: this app's own data. Never the same as the target database.
+    app_db_host: str = "127.0.0.1"
+    app_db_port: int = 5434
+    app_db_name: str = "nl2sql_app"
+    app_db_user: str = "nl2sql_app"
+    app_db_password: SecretStr = SecretStr("")
+
+    # How often the LLM may try again when its SQL is wrong. Each try costs one LLM call.
+    max_sql_corrections: int = Field(default=2, ge=0, le=3)
+
     # The mock provider is the default, so nothing costs money until you opt in.
     llm_provider: Literal["mock", "anthropic"] = "mock"
     llm_timeout_seconds: float = Field(default=60, gt=0, le=600)
