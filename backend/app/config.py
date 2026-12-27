@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     db_connect_timeout_seconds: int = Field(default=5, ge=2, le=60)
     schema_cache_ttl_seconds: int = Field(default=300, ge=0)
 
+    # Limits on every generated query.
+    query_timeout_seconds: int = Field(default=10, ge=1, le=300)
+    max_result_rows: int = Field(default=500, ge=1, le=10_000)
+
     # The mock provider is the default, so nothing costs money until you opt in.
     llm_provider: Literal["mock", "anthropic"] = "mock"
     llm_timeout_seconds: float = Field(default=60, gt=0, le=600)

@@ -13,6 +13,22 @@ from app.errors import DatabaseUnavailableError
 logger = logging.getLogger(__name__)
 
 
+def _session_options(settings: Settings) -> str:
+    """Settings PostgreSQL applies to every session, before any query runs.
+
+    Read-only mode is also set on the sample role. Repeating it here protects databases
+    whose role was not set up as carefully.
+    """
+    return (
+        "-c default_transaction_read_only=on"
+        # The validator writes text the standard way. The old non-standard mode reads
+        # backslashes differently, which could move the end of a string.
+        " -c standard_conforming_strings=on"
+        f" -c statement_timeout={settings.query_timeout_seconds * 1000}"
+        " -c lock_timeout=2000"
+    )
+
+
 class Database:
     """Owns the connection pool. Creating it does not connect; that happens on use."""
 
@@ -38,6 +54,7 @@ class Database:
             connect_args={
                 "connect_timeout": settings.db_connect_timeout_seconds,
                 "application_name": "nl2sql",
+                "options": _session_options(settings),
             },
         )
 

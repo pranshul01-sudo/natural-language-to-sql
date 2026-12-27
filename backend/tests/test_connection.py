@@ -1,6 +1,7 @@
 """Connection handling: safe failures, and proof that the app's role is read-only."""
 
 import logging
+import time
 
 import pytest
 from pydantic import SecretStr
@@ -81,3 +82,28 @@ def test_reader_sessions_are_read_only_by_default(online_settings):
     with database.connect() as connection:
         assert connection.execute(text("SHOW transaction_read_only")).scalar_one() == "on"
     database.close()
+
+
+@pytest.mark.integration
+def test_slow_queries_are_cancelled(online_settings):
+    database = Database(online_settings.model_copy(update={"query_timeout_seconds": 1}))
+    started = time.perf_counter()
+
+    with database.connect() as connection, pytest.raises(DBAPIError) as error:
+        connection.execute(text("SELECT pg_sleep(20)"))
+    database.close()
+
+    assert error.value.orig.sqlstate == "57014"  # query_canceled
+    assert time.perf_counter() - started < 5
+
+
+@pytest.mark.integration
+def test_disk_limit_cannot_be_raised_by_the_session(online_settings):
+    database = Database(online_settings)
+    with database.connect() as connection:
+        assert connection.execute(text("SHOW temp_file_limit")).scalar_one() == "256MB"
+        with pytest.raises(DBAPIError) as error:
+            connection.execute(text("SET temp_file_limit = -1"))
+    database.close()
+
+    assert error.value.orig.sqlstate == "42501"  # insufficient_privilege
