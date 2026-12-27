@@ -1,8 +1,8 @@
 # Architecture
 
-> **Status:** Phases 1 and 2 are built: the React and FastAPI apps, the PostgreSQL
-> connection and the schema inspector. Everything marked with a later phase below is
-> the design, not working code.
+> **Status:** Phases 1 to 3 are built: the React and FastAPI apps, the PostgreSQL
+> connection, the schema inspector and SQL generation. Everything marked with a later
+> phase below is the design, not working code.
 
 ## Core idea
 
@@ -52,6 +52,49 @@ No single layer is assumed to be perfect:
 1. The validator rejects anything that is not one read-only statement.
 2. The PostgreSQL role has no write privileges, so a validator bug alone cannot change data.
 3. Timeouts and row limits contain queries that are valid but expensive.
+
+## Phase 3 decisions
+
+**Keyword retrieval, not embeddings.** Tables are scored by matching words in the
+question to table names, column names, enum values and comments. Foreign keys then supply
+the tables needed for joins. It is fast, free, repeatable and easy to explain. The
+trade-off is that it knows only the synonyms in `vocabulary.py`.
+
+**Retrieval leans towards too many tables.** An extra table costs a few tokens, but a
+missing one makes the question impossible to answer. When a word matches nothing, the
+directly linked tables are added.
+
+**All columns of a chosen table are sent.** Dropping columns saves little and risks
+removing one that a join or filter needs.
+
+**Providers share one small interface.** `LLMProvider` has a single method, and only
+`factory.py` knows which providers exist. Adding OpenAI means one new file and one new
+line there.
+
+**Structured output, not text parsing.** The model must return JSON with an `outcome`,
+`sql` and `message`. This gives it a proper way to ask a question or decline, instead of
+inventing a query.
+
+**The reason the model stopped is checked before its text.** Refused and cut-off replies
+arrive as successful HTTP responses, so the text alone cannot be trusted.
+
+**The mock provider is the default.** Nothing costs money until it is switched on. The mock
+does not understand questions and says so in every reply.
+
+### Measured retrieval results
+
+"Correct" means every table the answer needs was selected. The questions are in
+`backend/tests/retrieval_cases.py` and use the sample database.
+
+| Question set | Correct | Extra tables |
+|---|---|---|
+| From the project brief | 7 of 7 | 2 |
+| Used for tuning the rules | 15 of 16 | 22 |
+| Held out: written before the first run, never tuned on | 11 of 12 | 19 |
+
+The held-out result is the fairest estimate, but it is small and covers one database. The
+two misses are kept in the test suite as known failures. **This measures table selection
+only. The quality of generated SQL has not been measured yet; that is Phase 8.**
 
 ## Phase 2 decisions
 
@@ -109,8 +152,18 @@ backend/
       schema_inspector.py reads tables, columns and keys
       schema_cache.py     keeps the schema in memory
       models.py           structure of the schema metadata
-    llm/                  providers, prompts, generator     (Phase 3)
-    services/             retrieval, validator, executor    (Phases 3-5)
+    api/query_routes.py   generate endpoint
+    llm/
+      provider.py         the interface every provider follows
+      factory.py          picks the provider from settings
+      anthropic_provider.py  Claude through the official SDK
+      mock_provider.py    offline stand-in
+      prompt_builder.py   instructions, schema and question
+      sql_generator.py    runs the steps and times them
+    services/
+      schema_retrieval.py chooses the relevant tables
+      vocabulary.py       stopwords, synonyms and word splitting
+      (validator and executor come in Phases 4 and 5)
     repositories/         query history                     (Phase 6)
   tests/
 frontend/

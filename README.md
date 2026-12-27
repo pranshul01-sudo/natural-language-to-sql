@@ -3,15 +3,16 @@
 Ask a PostgreSQL database questions in plain English. The application generates
 SQL with an LLM, validates it independently, and runs it with read-only access.
 
-> **Status: in development, Phase 2 of 9 complete.** The backend connects to PostgreSQL
-> with a read-only role and describes its schema automatically. SQL generation,
-> validation and execution are not built yet.
+> **Status: in development, Phase 3 of 9 complete.** The backend reads the database
+> schema, picks the tables a question needs and drafts SQL with an LLM. Validation and
+> execution are not built yet, so drafted SQL is never run. The Anthropic provider is
+> tested against simulated API replies, not yet against the live API.
 
 ## Progress
 
 - [x] Phase 1: project setup and health check
 - [x] Phase 2: PostgreSQL connection and schema inspector
-- [ ] Phase 3: LLM integration and SQL generation
+- [x] Phase 3: LLM integration and SQL generation
 - [ ] Phase 4: SQL validation and safety
 - [ ] Phase 5: query execution and explanation
 - [ ] Phase 6: query history and correction
@@ -21,8 +22,8 @@ SQL with an LLM, validates it independently, and runs it with read-only access.
 
 ## Technology
 
-In use now: Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Docker Compose, Pytest,
-React, Vite and Tailwind CSS. Planned: SQLGlot, Pandas and Recharts.
+In use now: Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, Anthropic SDK, Docker
+Compose, Pytest, React, Vite and Tailwind CSS. Planned: SQLGlot, Pandas and Recharts.
 
 ## Setup (Windows PowerShell)
 
@@ -63,6 +64,21 @@ npm.cmd --prefix frontend run dev
 Then open <http://localhost:5173>. API documentation is at <http://127.0.0.1:8000/docs>,
 and the inspected schema is at <http://127.0.0.1:8000/api/database/schema>.
 
+## Choose an LLM provider
+
+The default is `LLM_PROVIDER=mock`. It is free and offline, but it only previews a table
+and does not answer questions.
+
+For real answers, edit `.env` and restart the backend:
+
+```text
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=your key
+```
+
+API usage is billed by Anthropic, separately from a Claude subscription. `ANTHROPIC_MODEL`
+selects the model. See [what is sent to the provider](docs/security.md).
+
 ## Test
 
 ```powershell
@@ -78,3 +94,4 @@ To run the unit tests without Docker, add `-m "not integration"`.
 - [Architecture and design decisions](docs/architecture.md)
 - [API reference](docs/api.md)
 - [Database, roles and sample data](docs/database.md)
+- [Security design and limits](docs/security.md)
