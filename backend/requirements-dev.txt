@@ -1,4 +1,5 @@
-# Everything needed for development and testing.
+# Everything needed for development, testing and evaluation.
 -r requirements.txt
 pytest==9.2.0
+pandas==3.1.2
 httpx2==2.18.2
